@@ -307,9 +307,12 @@ const STORES = { tus: scrapeTus, lidl: scrapeLidl, hofer: scrapeHofer, mercator:
  * Sestavi deals.json iz današnjih rezultatov in včerajšnje datoteke.
  * results: { [trgovina]: { list } | { error } }.
  * Trgovina, ki ni uspela (ali vrne sumljivo malo izdelkov), obdrži včerajšnje akcije in
- * dobi ok: false, stale: true ter datum podatkov v `at`.
+ * dobi ok: false, stale: true ter datum podatkov v `at`. Ob nedeljah padec števila ni napaka (glej spodaj).
  */
+const keyOfDeal = d => d.u ?? `${d.n}|${d.p}`;
+
 export function combine(results, prev, now = new Date().toISOString()) {
+  const isSunday = new Date(now).getUTCDay() === 0; // workflow teče okoli poldneva, UTC in Ljubljana imata isti dan
   const stores = {};
   const deals = [];
   for (const [id, r] of Object.entries(results)) {
@@ -317,7 +320,19 @@ export function combine(results, prev, now = new Date().toISOString()) {
     const prevCount = before?.ok || before?.stale ? before.count : 0; // zadnji uspešni dan
     let error = r.error ?? null;
     if (!error && !r.list.length) error = '0 izdelkov (stran je morda spremenjena)';
-    else if (!error && prevCount && r.list.length < prevCount * MIN_RATIO) error = `samo ${r.list.length} izdelkov, včeraj ${prevCount} (stran je morda spremenjena)`;
+    else if (!error && prevCount && r.list.length < prevCount * MIN_RATIO) {
+      // Ob nedeljah so trgovine zaprte in Lidl na naslovni strani pokaže samo akcije naslednjega tedna,
+      // čeprav večina tekočih še velja. Padec ni napaka: današnjim dodam včerajšnje, ki še niso potekle.
+      if (isSunday) {
+        const today = now.slice(0, 10);
+        const seen = new Set(r.list.map(keyOfDeal));
+        const kept = (prev?.deals ?? []).filter(d => d.s === id && (!d.to || d.to >= today) && !seen.has(keyOfDeal(d)));
+        stores[id] = { ok: true, count: r.list.length + kept.length, at: now, kept: kept.length };
+        deals.push(...r.list, ...kept);
+        continue;
+      }
+      error = `samo ${r.list.length} izdelkov, včeraj ${prevCount} (stran je morda spremenjena)`;
+    }
     if (!error) {
       stores[id] = { ok: true, count: r.list.length, at: now };
       deals.push(...r.list);

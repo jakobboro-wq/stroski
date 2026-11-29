@@ -36,6 +36,6 @@ Node (brez odvisnosti, brez builda), ES moduli v brskalniku, Supabase (šifriran
 - Nakupi (`nakupi/index.html`, `js/nakupi.js`, `js/views/shop-settings.js`) uvažajo iste module kot Stroški. Pogledi Nakupov ne smejo uvažati ničesar, kar rabi elemente samo iz glavnega `index.html` (npr. `dialog.js`, `txDialog`).
 - Logika brez DOM v `js/*.js` (testirana), prikaz v `js/views/*.js`. Nastavitve, ki naj se sinhronizirajo: `getSetting`/`saveSetting`; `localStorage` samo za stanje UI na napravi.
 - Scraper: samo javne strani ali endpointi, ki jih stran sama kliče brez prijave. Zaščit (API ključi, zavrnjeni dostopi) ne obidemo.
-- Trgovina, ki pri scrapanju ne uspe ali vrne < 30 % prejšnjega števila, obdrži včerajšnje akcije (`stale: true`).
+- Trgovina, ki pri scrapanju ne uspe ali vrne < 30 % prejšnjega števila, obdrži včerajšnje akcije (`stale: true`). Izjema ob nedeljah: Lidl takrat na naslovni pokaže samo akcije naslednjega tedna, zato padec ni napaka; današnjim se dodajo včerajšnje, ki še veljajo (`kept`).
 - Besedila v aplikaciji in komentarji v slovenščini. Denar v EUR, cene na enoto na kg ali l.
 - Git identiteta je nastavljena lokalno v repozitoriju.

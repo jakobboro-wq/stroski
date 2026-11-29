@@ -267,6 +267,20 @@ test('combine: nenaden padec števila izdelkov je napaka', () => {
   assert.match(out.stores.tus.error, /včeraj 1000/);
 });
 
+test('combine: ob nedeljah padec ni napaka, ostanejo včerajšnje akcije, ki še veljajo', () => {
+  const SUN = '2026-11-15T12:00:00.000Z';
+  const prev = {
+    ...PREV, stores: { ...PREV.stores, lidl: { ok: true, count: 100 } },
+    deals: [{ ...deal('lidl', 'velja'), to: '2026-12-02' }, { ...deal('lidl', 'poteklo'), to: '2026-11-14' }, deal('lidl', 'brez datuma'), { ...deal('lidl', 'nova'), to: '2026-12-05' }],
+  };
+  const out = combine({ tus: { list: [deal('tus', 'a')] }, lidl: { list: [{ ...deal('lidl', 'nova'), to: '2026-12-05' }] } }, prev, SUN);
+  assert.equal(out.stores.lidl.ok, true);
+  assert.equal(out.stores.lidl.count, 3);
+  assert.deepEqual(out.deals.filter(d => d.s === 'lidl').map(d => d.n), ['nova', 'velja', 'brez datuma']);
+  // med tednom je isti padec še vedno napaka
+  assert.equal(combine({ tus: { list: [deal('tus', 'a')] }, lidl: { list: [deal('lidl', 'nova')] } }, prev, NOW_ISO).stores.lidl.ok, false);
+});
+
 test('combine: brez včerajšnjih podatkov napaka ostane prazna, brez stale', () => {
   const out = combine({ tus: { error: 'timeout' }, lidl: { list: [deal('lidl', 'n')] } }, null, NOW_ISO);
   assert.deepEqual(out.stores.tus, { ok: false, count: 0, error: 'timeout' });
@@ -283,9 +297,9 @@ test('combine: dva dni zapored napaka ohrani prvotni datum podatkov', () => {
 test('combine: padec se meri glede na zadnji uspešni dan, tudi po dnevu z napako', () => {
   const prev = { ...PREV, stores: { ...PREV.stores, tus: { ok: true, count: 1000 } }, deals: [...Array(1000)].map((_, i) => deal('tus', `t${i}`)) };
   const day1 = combine({ tus: { error: 'x' }, lidl: { list: [deal('lidl', 'n')] } }, prev, NOW_ISO);
-  const bad = combine({ tus: { list: [deal('tus', 'z')] }, lidl: { list: [deal('lidl', 'n')] } }, day1, '2026-11-15T12:00:00.000Z');
+  const bad = combine({ tus: { list: [deal('tus', 'z')] }, lidl: { list: [deal('lidl', 'n')] } }, day1, '2026-11-16T12:00:00.000Z');
   assert.equal(bad.stores.tus.ok, false);
-  const good = combine({ tus: { list: [...Array(900)].map((_, i) => deal('tus', `z${i}`)) }, lidl: { list: [deal('lidl', 'n')] } }, day1, '2026-11-15T12:00:00.000Z');
+  const good = combine({ tus: { list: [...Array(900)].map((_, i) => deal('tus', `z${i}`)) }, lidl: { list: [deal('lidl', 'n')] } }, day1, '2026-11-16T12:00:00.000Z');
   assert.equal(good.stores.tus.ok, true);
 });
 
