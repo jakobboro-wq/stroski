@@ -10,3 +10,6 @@
 # Lokalne nastavitve
 .claude/
 node_modules/
+
+# Pravi računi za lokalni preizkus branja (osebni podatki, nikoli v repozitorij)
+_racuni/

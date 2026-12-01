@@ -4,7 +4,7 @@ import { state, allRules, accounts, saveTransactions, addRule, getSetting, saveS
 import { builtinRules, matchRule, FALLBACK_CATEGORY } from '../categorize.js';
 import { parseReceipt, receiptTransactions, itemKey, suggestItemCategory } from '../receipt.js';
 import { classify } from '../products.js';
-import { readReceipt } from '../ocr.js';
+import { readReceipt, cropToContent } from '../ocr.js';
 import { isPdf, readPdfReceipt } from '../pdf.js';
 import { categoryOptions } from '../category-ui.js';
 import { parseNumber } from '../csv.js';
@@ -39,7 +39,7 @@ export async function scanReceipt(file) {
   const known = memory().items ?? {};
   const parse = text => parseReceipt(text, { rules: allRules(), names: builtinRules(), itemRules: known, today: todayISO() });
   const score = text => { const p = parse(text); return p.matches ? 2 : p.items.length && p.total ? 1 : 0; };
-  let text;
+  let text, engine = 'pdf', fallbackReason;
   try {
     const progress = (p, label) => {
       const bar = document.getElementById('scanBar');
@@ -47,9 +47,15 @@ export async function scanReceipt(file) {
       const status = document.getElementById('scanStatus');
       if (status) status.textContent = label;
     };
+    // Skeniran PDF: stran obrežem na račun, sicer so črke za bralnik premajhne.
+    const ocr = async (img, onProgress, whole = true) => {
+      const r = await readReceipt(img, onProgress, whole ? score : undefined);
+      ({ engine, fallbackReason } = r);
+      return r.text;
+    };
     text = isPdf(file)
-      ? await readPdfReceipt(file, progress, (canvas, onProgress, whole) => readReceipt(canvas, onProgress, whole ? score : undefined))
-      : await readReceipt(file, progress, score);
+      ? await readPdfReceipt(file, progress, (canvas, onProgress, whole) => ocr(cropToContent(canvas), onProgress, whole))
+      : await ocr(file, progress);
   } catch (err) {
     console.error(err);
     // Bralnik napake včasih vrne kot besedilo; pokaži jo, da se da ugotoviti vzrok.
@@ -64,7 +70,7 @@ export async function scanReceipt(file) {
   const guessed = exists(parsed.storeCategoryId) ? parsed.storeCategoryId
     : exists(matchRule(parsed.store, allRules())?.categoryId) ? matchRule(parsed.store, allRules()).categoryId : FALLBACK_CATEGORY.expense;
   const account = parsed.payment === 'cash' ? 'Gotovina' : parsed.payment === 'card' ? 'Revolut' : lastManualAccount();
-  current = { parsed, text, guessed };
+  current = { parsed, text, guessed, engine, fallbackReason };
   render({ ...parsed, date: parsed.date ?? todayISO(), account, storeCategoryId: guessed });
 }
 
@@ -86,6 +92,7 @@ function render(r) {
   if (r.account && !list.includes(r.account)) list.push(r.account);
   const nothing = !r.total && !r.items.length;
   body.innerHTML = `
+    ${current?.engine === 'tesseract' ? `<p class="card hint">Prebrano z rezervnim bralnikom, ki je manj natančen${current.fallbackReason ? ` (${esc(current.fallbackReason)})` : ''}. Preveri zneske.</p>` : ''}
     ${nothing ? '<p class="card hint">Zneskov ni bilo mogoče najti. Pri sliki poskusi bližje in ostreje na ravni podlagi, ali vpiši sam.</p>' : ''}
     <label class="field">Trgovina<input name="store" value="${esc(r.store)}" placeholder="npr. Mercator" autocomplete="off"></label>
     <div class="row2">

@@ -112,7 +112,7 @@ test('račun: količina, teža, popust, skupina in predlog kategorije', () => {
   const r = parseReceipt(text, { today: TODAY });
   assert.equal(r.matches, true);
   assert.deepEqual(r.items.map(i => [i.name, i.amount, i.qty ?? null, i.kg ?? null, i.disc ?? null, i.g]), [
-    ['MLEKO ALPSKO', 2.18, 2, null, null, 'mlecni'],
+    ['MLEKO ALPSKO 1L', 2.18, 2, null, null, 'mlecni'], // velikost pakiranja ostane v imenu
     ['BANANE', 0.59, null, 0.532, 0.2, 'sadje'],
     ['TOALETNI PAPIR 10/1', 3.99, null, null, null, 'drogerija'],
   ]);

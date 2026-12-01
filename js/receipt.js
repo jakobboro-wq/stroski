@@ -84,11 +84,14 @@ function findStore(lines, rules, names) {
   return { name: first ? cleanStore(first) : '', categoryId: null };
 }
 
-/** Ime postavke brez količine, cene na enoto in davčne oznake. */
+/**
+ * Ime postavke brez količine, cene na enoto in davčne oznake.
+ * Velikost pakiranja (»60G«, »156 G«, »0,5 L«) ostane: po njej se računa cena na kg ali l.
+ */
 export function cleanItemName(text) {
   return text
     .replace(AMOUNT, ' ')
-    .replace(/\b\d+([.,]\d+)?\s*(x|kos|kom|kg|g|l|ml)\b/gi, ' ')
+    .replace(/\b\d+([.,]\d+)?\s*(x|kos|kom)\b/gi, ' ')
     .replace(/\s[xX*]\s/g, ' ')
     .replace(/\s[A-E]\s*$/, '')
     .replace(/[|_=~*#]+/g, ' ')
@@ -114,6 +117,64 @@ export function qtyOf(line) {
   return n > 1 && n < 100 ? { qty: n } : {};
 }
 
+// ---------- Stolpci v vrstici postavke ----------
+// Računi imajo v vrstici količino, ceno na enoto, popust in znesek v različnem vrstnem redu:
+//   Spar:     »DONUT PIZZA   2   1,59   0,60   2,58 B«   (količina, cena, popust, znesek)
+//   Mercator: »3,69   8   29,52« in »-20,76%   2,89   3   6,87«   (cena, količina, znesek; popust v %)
+// Pravo razlago prepoznam po računu: količina × cena − popust = znesek.
+
+const NUM = /^(-?)(\d{1,4})(?:[.,](\d{1,3}))?(%?)[A-E]?$/i;
+const close = (a, b) => Math.abs(a - b) <= 0.015;
+
+/** Številke v delu vrstice: { v, dec (število decimalk), pct }. Besede in drugo ignorira. */
+export function numbersIn(text) {
+  const out = [];
+  for (const tok of String(text).replace(/(\d)\s?,\s?(\d)/g, '$1,$2').replace(/(\d)\s+%/g, '$1%').split(/\s+/)) {
+    const m = tok.match(NUM);
+    if (!m) continue;
+    out.push({ v: (m[1] ? -1 : 1) * Number(`${m[2]}.${m[3] ?? 0}`), dec: m[3]?.length ?? 0, pct: !!m[4] });
+  }
+  return out;
+}
+
+/**
+ * Razlaga vrstice: katera številka je količina, cena na enoto in popust, da se izide znesek `total`.
+ * Vrne { qty?, kg?, unit, disc } ali null, če se nič ne izide.
+ */
+export function explainLine(nums, total) {
+  const pct = nums.find(n => n.pct);
+  const rest = nums.filter(n => !n.pct);
+  // Znesek je zadnja številka z dvema decimalkama, enaka `total`; pred njim so kandidati.
+  let end = rest.length - 1;
+  while (end >= 0 && !(rest[end].dec === 2 && close(rest[end].v, total))) end--;
+  const before = rest.slice(0, Math.max(0, end));
+  const qtys = before.filter(n => (n.dec === 0 && n.v >= 1 && n.v < 100) || (n.dec === 3 && n.v > 0 && n.v < 50));
+  const units = before.filter(n => n.dec === 2 && n.v > 0);
+  for (const q of qtys) {
+    // »2,000 KOS« je količina v kosih, »0,532« teža (enako kot qtyOf).
+    const shape = q.dec === 3 && !Number.isInteger(q.v) ? { kg: q.v } : q.v > 1 ? { qty: q.v } : {};
+    for (const u of units) {
+      const gross = q.v * u.v;
+      if (pct) {
+        if (close(round2(gross * (1 - Math.abs(pct.v) / 100)), total)) return { ...shape, unit: u.v, disc: round2(gross - total) };
+        continue;
+      }
+      if (close(gross, total)) return { ...shape, unit: u.v, disc: 0 };
+      for (const d of units) if (d !== u && close(gross - d.v, total)) return { ...shape, unit: u.v, disc: d.v };
+    }
+  }
+  return null;
+}
+
+/** Ime iz vrstice z več stolpci: del pred prvim razmikom (≥ 2 presledka), če ima črke. */
+function nameSegment(line) {
+  const segs = line.split(/\s{2,}/);
+  // Osamljena majhna številka na koncu imena je količina iz sosednjega stolpca (»BRESK.0 1«), ne del imena.
+  if (segs.length > 1 && (segs[0].match(/\p{L}/gu) ?? []).length >= 3) return segs[0].replace(/\s+\d{1,2}$/, '');
+  // Brez razmikov (npr. ročno prepisano): odreži številke in davčno oznako na koncu.
+  return line.replace(/(\s+(-?[\d.,]+%?[A-E]?|[A-E]))+\s*$/i, '');
+}
+
 function findItems(lines) {
   const items = [];
   let pendingName = '';
@@ -133,7 +194,8 @@ function findItems(lines) {
       continue;
     }
     const amount = amounts.at(-1);
-    let name = letters >= 3 ? cleanItemName(line) : pendingName;
+    const head = letters >= 3 ? nameSegment(line) : '';
+    let name = head ? cleanItemName(head) : pendingName;
     pendingName = '';
     if (!name) continue;
     if (amount < 0 || /popust|akcija|znizan/.test(text)) {
@@ -147,7 +209,9 @@ function findItems(lines) {
     }
     if (amount === 0 || amount > 5000) continue;
     started = true;
-    items.push({ name: name.slice(0, 60), amount, ...qtyOf(line) });
+    const ex = explainLine(numbersIn(line.slice(head.length)), amount);
+    const extra = ex ? { ...(ex.qty && { qty: ex.qty }), ...(ex.kg && { kg: ex.kg }), ...(ex.disc > 0 && { disc: ex.disc }) } : qtyOf(line);
+    items.push({ name: name.slice(0, 60), amount, ...extra });
   }
   return items;
 }
@@ -157,7 +221,8 @@ function findItems(lines) {
  * `itemRules`: zapomnjene kategorije postavk {ključ: categoryId}.
  */
 export function parseReceipt(text, { rules = [], names = [], itemRules = {}, today = new Date().toISOString().slice(0, 10) } = {}) {
-  const lines = String(text ?? '').split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  // Razmike med stolpci (≥ 2 presledka) ohranim kot tri presledke: po njih se loči ime od številk.
+  const lines = String(text ?? '').split(/\r?\n/).map(l => l.replace(/\t/g, '   ').replace(/ {3,}/g, '   ').trim()).filter(Boolean);
   const store = findStore(lines, rules, names);
   const items = findItems(lines).map(i => ({ ...i, g: classify(i.name), categoryId: itemRules[itemKey(i.name)] ?? null }));
   const itemsSum = round2(items.reduce((s, i) => s + i.amount, 0));

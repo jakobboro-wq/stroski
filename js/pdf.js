@@ -84,7 +84,8 @@ export async function readPdfReceipt(file, onProgress, ocr) {
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
       const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: Math.min(1800 / base.width, 3200 / base.height) });
+      // Višja ločljivost, ker se stran nato obreže na račun (ozek trak na strani A4).
+      const viewport = page.getViewport({ scale: Math.min(2400 / base.width, 3400 / base.height) });
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(viewport.width);
       canvas.height = Math.round(viewport.height);
