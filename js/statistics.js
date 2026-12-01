@@ -3,6 +3,8 @@
 
 import { addMonths, daysInMonth } from './stats.js';
 import { merchantKey } from './subscriptions.js';
+import { purchases } from './pantry.js';
+import { GROUP } from './products.js';
 
 const round2 = v => Math.round(v * 100) / 100;
 
@@ -214,4 +216,53 @@ export function noSpendDays(transactions, kindOf, from, to, base = 'EUR') {
     else { days++; longest = Math.max(longest, ++run); }
   }
   return { days, total: dayCount(from, until), longest, until };
+}
+
+/**
+ * Kaj kupuješ: postavke s slikanih računov v obdobju.
+ * - groups: poraba po skupinah izdelkov (sladko, meso …) z deležem,
+ * - top: izdelki z največ denarja, frequent: najpogosteje kupljeni (vsaj 2×),
+ * - prices: izdelki, kupljeni na vsaj dva različna dneva, in sprememba redne cene (pred popustom, na kos ali kg)
+ *   od prvega do zadnjega nakupa v obdobju. Popust ne šteje kot podražitev/pocenitev.
+ * Vrne null, če v obdobju ni postavk.
+ */
+export function shopBasket(transactions, from, to, { n = 6 } = {}) {
+  const list = purchases(transactions).filter(p => p.date >= from && p.date <= to);
+  if (!list.length) return null;
+  const total = list.reduce((s, p) => s + p.amount, 0);
+  const receipts = new Set(list.map(p => `${p.date}|${p.store}`)).size;
+  const groups = new Map();
+  const products = new Map();
+  for (const p of list) {
+    const g = groups.get(p.g) ?? { id: p.g, amount: 0, count: 0 };
+    g.amount += p.amount;
+    g.count++;
+    groups.set(p.g, g);
+    const e = products.get(p.key) ?? { key: p.key, name: p.name, g: p.g, spent: 0, count: 0, prices: [] };
+    e.name = p.name; // zadnje ime (seznam je urejen po datumu)
+    e.spent += p.amount;
+    e.count++;
+    const per = p.kg || p.qty;
+    e.prices.push({ date: p.date, price: round2((p.amount + p.disc) / per), perKg: !!p.kg });
+    products.set(p.key, e);
+  }
+  const prod = [...products.values()].map(e => ({ ...e, spent: round2(e.spent) }));
+  const prices = [];
+  for (const e of prod) {
+    const pr = e.prices.filter(x => x.perKg === e.prices.at(-1).perKg);
+    const first = pr[0], last = pr.at(-1);
+    if (pr.length < 2 || first.date === last.date || !(first.price > 0)) continue;
+    prices.push({ name: e.name, g: e.g, first: first.price, last: last.price, from: first.date, to: last.date, perKg: last.perKg, change: last.price / first.price - 1 });
+  }
+  return {
+    total: round2(total),
+    receipts,
+    perReceipt: round2(total / receipts),
+    groups: [...groups.values()]
+      .map(g => ({ ...g, amount: round2(g.amount), share: total > 0 ? g.amount / total : 0, group: GROUP[g.id] ?? GROUP.drugo }))
+      .sort((a, b) => b.amount - a.amount),
+    top: [...prod].sort((a, b) => b.spent - a.spent).slice(0, n),
+    frequent: prod.filter(e => e.count >= 2).sort((a, b) => b.count - a.count || b.spent - a.spent).slice(0, n),
+    prices: prices.sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, n),
+  };
 }

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildIndex } from '../js/stats.js';
-import { periodMonths, monthlySavings, savingsSummary, spendPace, weekdaySpend, categoryTrends, monthEndForecast, fixedVariable, topMerchants, purchaseSizes, largestExpenses, noSpendDays } from '../js/statistics.js';
+import { periodMonths, monthlySavings, savingsSummary, spendPace, weekdaySpend, categoryTrends, monthEndForecast, fixedVariable, topMerchants, purchaseSizes, largestExpenses, noSpendDays, shopBasket } from '../js/statistics.js';
 
 const kinds = { salary: 'income', food: 'expense', cafe: 'expense', rent: 'expense', transfer: 'transfer' };
 const kindOf = id => kinds[id] ?? 'expense';
@@ -122,4 +122,26 @@ test('noSpendDays: šteje do zadnjega dne z zapisi, najdaljši niz', () => {
   ], kindOf, '2026-11-01', '2026-11-30');
   assert.deepEqual(r, { days: 6, total: 8, longest: 4, until: '2026-11-08' }); // 2.–5. brez, 7.–8. brez
   assert.equal(noSpendDays([], kindOf, '2026-11-01', '2026-11-30'), null);
+});
+
+test('shopBasket: skupine, največ denarja, najpogosteje, redna cena pred popustom', () => {
+  const r = (date, store, items) => ({ date, description: store, amount: -items.reduce((s, i) => s + i.amount, 0), categoryId: 'food', currency: 'EUR', source: 'receipt', items });
+  const list = [
+    r('2026-09-01', 'Spar', [{ name: 'MLEKO TRAJNO 1L', amount: 2.18, qty: 2, g: 'mlecni' }, { name: 'COK.LESNIK 100G', amount: 1.49, g: 'sladko' }]),
+    r('2026-10-01', 'Spar', [{ name: 'MLEKO TRAJNO 1L', amount: 1.19, g: 'mlecni' }, { name: 'BANANE', amount: 1.05, kg: 0.75, g: 'sadje' }]),
+    r('2026-10-15', 'Mercator', [{ name: 'MLEKO TRAJNO 1L', amount: 2.0, qty: 2, disc: 0.38, g: 'mlecni' }, { name: 'BANANE', amount: 1.5, kg: 1, g: 'sadje' }]),
+    r('2026-11-20', 'Spar', [{ name: 'COK.LESNIK 100G', amount: 1.49, g: 'sladko' }]), // izven obdobja
+    tx('2026-10-02', -50, 'food'), // brez postavk
+  ];
+  const b = shopBasket(list, '2026-09-01', '2026-10-31');
+  assert.equal(b.total, 9.41);
+  assert.equal(b.receipts, 3);
+  assert.deepEqual(b.groups.map(g => [g.id, g.amount, g.count]), [['mlecni', 5.37, 3], ['sadje', 2.55, 2], ['sladko', 1.49, 1]]);
+  assert.equal(b.top[0].name, 'MLEKO TRAJNO 1L');
+  assert.deepEqual(b.frequent.map(f => [f.name, f.count]), [['MLEKO TRAJNO 1L', 3], ['BANANE', 2]]);
+  const milk = b.prices.find(p => p.name === 'MLEKO TRAJNO 1L');
+  assert.deepEqual([milk.first, milk.last], [1.09, 1.19]); // 2,00 + 0,38 popusta = 1,19 na kos
+  const ban = b.prices.find(p => p.name === 'BANANE');
+  assert.deepEqual([ban.first, ban.last, ban.perKg], [1.4, 1.5, true]);
+  assert.equal(shopBasket(list, '2026-12-01', '2026-12-31'), null);
 });

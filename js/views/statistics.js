@@ -1,9 +1,10 @@
 // Pregled → Statistika: prihranki po mesecih, tempo porabe, dnevi v tednu, kategorije skozi čas,
-// fiksno/spremenljivo, velikost nakupov, prejemniki, največji izdatki, dnevi brez porabe.
+// fiksno/spremenljivo, velikost nakupov, prejemniki, največji izdatki, dnevi brez porabe, kaj kupuješ (postavke z računov).
 
 import { state, category, kindOf, topOf, BASE_CURRENCY } from '../store.js';
 import { buildIndex } from '../stats.js';
-import { periodMonths, monthlySavings, savingsSummary, spendPace, weekdaySpend, categoryTrends, monthEndForecast, fixedVariable, topMerchants, purchaseSizes, largestExpenses, noSpendDays } from '../statistics.js';
+import { periodMonths, monthlySavings, savingsSummary, spendPace, weekdaySpend, categoryTrends, monthEndForecast, fixedVariable, topMerchants, purchaseSizes, largestExpenses, noSpendDays, shopBasket } from '../statistics.js';
+import { GROUP } from '../products.js';
 import { savings as shopSavings } from '../pantry.js';
 import { signedColumnChart, lineChart, columnChart } from '../charts.js';
 import { esc, money, money0, signedMoney, monthLabel, dayLabel, currentMonth, todayISO } from '../ui.js';
@@ -45,6 +46,48 @@ function spark(values, months) {
   return `<svg class="spark" width="${values.length * (w + gap) - gap}" height="${h}" viewBox="0 0 ${values.length * (w + gap) - gap} ${h}" role="img" aria-label="Poraba po mesecih">${bars}</svg>`;
 }
 
+const groupEmoji = id => (GROUP[id] ?? GROUP.drugo).emoji;
+const itemList = (rows, meta, amt) => `<ol class="merchants">${rows.map(e => `<li><a href="#/zaloga">
+  <span class="emoji-badge">${esc(groupEmoji(e.g))}</span>
+  <span class="tx-main"><span class="tx-desc">${esc(e.name)}</span><span class="tx-meta">${meta(e)}</span></span>
+  <span class="tx-amt">${amt(e)}</span></a></li>`).join('')}</ol>`;
+
+/** Razdelek »Kaj kupuješ« iz postavk slikanih računov. */
+function basketCard(b) {
+  if (!b) return `
+    <section class="card">
+      <h2>Kaj kupuješ</h2>
+      <p class="muted">V tem obdobju ni shranjenih računov s postavkami. Ko shraniš slikan račun, tu vidiš porabo po skupinah izdelkov, kaj kupuješ največ in kako se spreminjajo cene.</p>
+    </section>`;
+  const ch = p => `<span class="${Math.abs(p.change) < 0.005 ? 'muted' : p.change > 0 ? 'bad' : 'good'}">${Math.abs(p.change) < 0.005 ? '=' : `${p.change > 0 ? '▲' : '▼'} ${Math.round(Math.abs(p.change) * 100)} %`}</span>`;
+  return `
+    <section class="card">
+      <div class="card-head"><h2>Kaj kupuješ</h2><a class="btn ghost small" href="#/zaloga">Kaj je doma</a></div>
+      <div class="cat-list">${b.groups.map(g => `
+        <div class="cat-row"><span class="cat-main">
+          <span class="cat-top"><span class="cat-name">${esc(g.group.emoji)} ${esc(g.group.name)} <small class="muted">· ${g.count}×</small></span><span class="cat-amt">${esc(money(g.amount))} <small class="muted">${esc(pct(g.share))}</small></span></span>
+          ${bar(g.share)}</span></div>`).join('')}</div>
+      <p class="muted small">Samo postavke s slikanih računov: ${b.receipts} ${b.receipts === 1 ? 'račun' : b.receipts === 2 ? 'računa' : b.receipts < 5 ? 'računi' : 'računov'}, skupaj ${esc(money(b.total))}, povprečno ${esc(money(b.perReceipt))} na račun.</p>
+    </section>
+
+    <div class="two-col">
+      <section class="card">
+        <h2>Največ denarja</h2>
+        ${itemList(b.top, e => `${e.count}× · ${esc(pct(e.spent / b.total))} nakupov z računov`, e => esc(money(e.spent)))}
+      </section>
+      <section class="card">
+        <h2>Najpogosteje</h2>
+        ${b.frequent.length ? itemList(b.frequent, e => `skupaj ${esc(money(e.spent))}`, e => `${e.count}×`) : '<p class="muted">Noben izdelek še ni bil kupljen dvakrat.</p>'}
+      </section>
+    </div>
+
+    ${b.prices.length ? `<section class="card">
+      <h2>Spremembe cen</h2>
+      ${itemList(b.prices, p => `${esc(money(p.first))} → ${esc(money(p.last))}${p.perKg ? ' /kg' : ''} · ${esc(dayLabel(p.from))} – ${esc(dayLabel(p.to))}`, ch)}
+      <p class="muted small">Redna cena na kos ali kg (pred popustom) ob prvem in zadnjem nakupu v obdobju. Izdelki, ki si jih kupil vsaj na dva različna dneva.</p>
+    </section>` : ''}`;
+}
+
 export function renderStatistics(view) {
   const today = todayISO();
   const month = currentMonth();
@@ -78,6 +121,7 @@ export function renderStatistics(view) {
   const small = sizes.rows[0];
   const merchants = topMerchants(state.transactions, kindOf, from, today, { base: BASE_CURRENCY });
   const largest = largestExpenses(state.transactions, kindOf, from, today, { base: BASE_CURRENCY });
+  const basket = shopBasket(state.transactions, from, today);
   const quiet = noSpendDays(state.transactions, kindOf, from, today, BASE_CURRENCY);
   const periodLabel = u.period ? `zadnjih ${done.length} zaključenih mesecev` : 'vseh zaključenih mesecev';
 
@@ -138,6 +182,8 @@ export function renderStatistics(view) {
       }).join('')}</div>
       <p class="muted small">Puščica primerja zadnjo tretjino obdobja s prvo. Tapni kategorijo za transakcije.</p>
     </section>
+
+    ${basketCard(basket)}
 
     <div class="two-col">
       <section class="card">
