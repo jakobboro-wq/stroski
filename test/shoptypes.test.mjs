@@ -70,3 +70,25 @@ test('mergeTypes: sprememba se doda, nič se ne izbriše', async () => {
   assert.equal(m.note, 'nov teden');
   assert.deepEqual(mergeTypes(null, { types: {}, items: {} }), { types: {}, items: {}, note: '' });
 });
+
+test('purchases: samo računi iz trgovin z živili (restavracija ne šteje)', async () => {
+  const { isGroceryReceipt } = await import('../js/pantry.js');
+  const part = (description, categoryId, receiptId, items) => ({ date: '2026-11-20', description, categoryId, receiptId, amount: -5, currency: 'EUR', source: 'receipt', items });
+  const tx = [
+    part('McDonald\'s Maribor', 'dining', 'r1', [{ name: 'NUGGETS', amount: 4 }]),
+    part('McDonalds', 'groceries', 'r2', [{ name: 'COCA COLA ZERO', amount: 2 }]), // ročno napačna kategorija
+    part('INTERSPAR', 'groceries', 'r3', [{ name: 'JOGURT GRSKI', amount: 1 }]),
+    part('INTERSPAR', 'household', 'r3', [{ name: 'CISTILO', amount: 3 }]), // drugi del istega računa
+    part('Kmetija Novak', 'groceries', 'r4', [{ name: 'JAJCA', amount: 3 }]),
+    part('Lekarna', 'health', 'r5', [{ name: 'ASPIRIN', amount: 6 }]),
+  ];
+  assert.deepEqual(purchases(tx).map(p => p.name).sort(), ['CISTILO', 'JAJCA', 'JOGURT GRSKI']);
+  assert.equal(isGroceryReceipt([{ description: 'Mercator', categoryId: 'dining' }]), true);
+});
+
+test('mergeTypes s ključi: odpadejo izdelki, ki jih ni več, in vrste brez izdelkov', async () => {
+  const { mergeTypes } = await import('../js/shoptypes.js');
+  const m = mergeTypes(DATA, { items: { mleko: { t: null } } }, new Set(['pisc file', 'mleko']));
+  assert.deepEqual(Object.keys(m.items).sort(), ['mleko', 'pisc file']);
+  assert.deepEqual(Object.keys(m.types), ['piscancji-file']);
+});

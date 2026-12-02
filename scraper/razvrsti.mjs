@@ -64,8 +64,9 @@ if (cmd === 'prenesi') {
   for (const d of out) {
     const job = jobs.find(j => j.user_id === d.user_id);
     if (!job) { bad++; console.log('neznan uporabnik'); continue; }
-    const data = mergeTypes(job.data, d);
-    const err = validateTypes(data, new Set(job.items.map(i => i.key)));
+    const keys = new Set(job.items.map(i => i.key));
+    const data = mergeTypes(job.data, d, keys);
+    const err = validateTypes(data, keys);
     const missing = job.items.filter(i => !(i.key in data.items)).length;
     if (missing) err.push(`${missing} izdelkov še ni razvrščenih (vsak key mora biti v items, tudi t: null)`);
     if (err.length) { bad++; console.log(['napake:', ...err.slice(0, 30)].join('\n  ')); }

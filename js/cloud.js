@@ -235,3 +235,11 @@ export async function getShopTypes() {
   const rows = await shopRequest('/rest/v1/shop_types?select=data,updated_at', {});
   return rows?.[0] ? { ...rows[0].data, updatedAt: rows[0].updated_at } : null;
 }
+
+/** Odstrani imena, ki niso več med nakupi (npr. račun iz restavracije ali izbrisan račun). */
+export async function deleteShopItems(keys) {
+  for (let i = 0; i < keys.length; i += 100) {
+    const list = keys.slice(i, i + 100).map(k => `"${k.replace(/["\]/g, '')}"`).join(',');
+    await shopRequest(`/rest/v1/shop_items?key=in.(${encodeURIComponent(list)})`, { method: 'DELETE' });
+  }
+}

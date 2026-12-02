@@ -25,13 +25,18 @@ let status = { busy: false, error: null, loaded: false };
 const open = new Set();
 
 /**
- * Pošlje imena novih izdelkov z računov (za sobotno razvrščanje). Kliče se ob shranjenem računu in ob odprtju Cen.
- * Tiho odneha, če uporabnik ni prijavljen ali tabela še ni nameščena.
+ * Pošlje imena novih izdelkov z računov iz trgovin z živili (za sobotno razvrščanje) in odstrani imena,
+ * ki niso več med nakupi (račun iz restavracije, izbrisan račun). Kliče se ob shranjenem računu in ob odprtju Cen.
  */
 export async function syncShopNames() {
   if (!cloud.currentUser() || !optedIn()) return 0;
-  const fresh = newItemNames(purchases(state.transactions), await cloud.getShopItemKeys());
+  const list = purchases(state.transactions);
+  const known = await cloud.getShopItemKeys();
+  const fresh = newItemNames(list, known);
   if (fresh.length) await cloud.saveShopItems(fresh);
+  const keep = new Set(list.map(p => p.key));
+  const gone = [...known].filter(k => !keep.has(k));
+  if (gone.length) await cloud.deleteShopItems(gone);
   return fresh.length;
 }
 

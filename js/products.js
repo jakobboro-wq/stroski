@@ -24,6 +24,13 @@ export const isFoodGroup = id => GROUP[id]?.food === true;
 // Male črke brez šumnikov (enako kot categorize.normalize, a brez uvoza, da dela tudi v scraperju).
 export const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 
+const STORE_RX = [['mercator', /mercator|\bmerc\b/], ['lidl', /lidl/], ['tus', /\btus\b|tus d\.|tus market|engrotus/], ['hofer', /hofer|aldi/], ['eurospin', /eurospin/], ['spar', /spar|interspar/]];
+/** Trgovska veriga z živili iz imena na računu (»MERCATOR d.d.« → mercator) ali null. */
+export function storeOf(name) {
+  const n = norm(name);
+  return STORE_RX.find(([, rx]) => rx.test(n))?.[0] ?? null;
+}
+
 // Besede se iščejo od začetka besede (\b), da »čajne lučke« ne postanejo čaj.
 const re = words => new RegExp(`\\b(?:${words})`);
 

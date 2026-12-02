@@ -7,17 +7,12 @@
 // Nato preverimo vse kombinacije 1..maxStores trgovin; vsaka dodatna trgovina »stane« extraStoreCost €.
 
 import { nameHas, isCurrent } from './deals.js';
-import { norm, packSize, classify } from './products.js';
+import { norm, packSize, classify, storeOf } from './products.js';
 import { purchases } from './pantry.js';
 
-const round2 = v => Math.round(v * 100) / 100;
+export { storeOf };
 
-const STORE_RX = [['mercator', /mercator|\bmerc\b/], ['lidl', /lidl/], ['tus', /\btus\b|tus d\.|tus market|engrotus/], ['hofer', /hofer|aldi/], ['eurospin', /eurospin/], ['spar', /spar|interspar/]];
-/** Trgovina iz imena na računu (»MERCATOR d.d.« → mercator) ali null. */
-export function storeOf(name) {
-  const n = norm(name);
-  return STORE_RX.find(([, rx]) => rx.test(n))?.[0] ?? null;
-}
+const round2 = v => Math.round(v * 100) / 100;
 
 /** Besede iz besedila postavke (vsaj 2 črki), za iskanje po imenih. */
 const words = text => norm(text).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w.length >= 2 && !/^\d/.test(w));

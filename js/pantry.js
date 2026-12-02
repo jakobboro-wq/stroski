@@ -6,7 +6,7 @@
 // porabljen s to hitrostjo. Ročna oznaka »porabil« ali »še imam« oceno popravi.
 
 import { itemKey } from './receipt.js';
-import { classify, GROUP, isFoodGroup, packSize } from './products.js';
+import { classify, GROUP, isFoodGroup, packSize, storeOf } from './products.js';
 import { keywordOf, nameHas, isCurrent } from './deals.js';
 
 const DAY = 86400e3;
@@ -15,14 +15,34 @@ const addDays = (iso, n) => new Date(Date.parse(iso) + n * DAY).toISOString().sl
 const round2 = v => Math.round(v * 100) / 100;
 const median = xs => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 
+// Restavracije in hitra hrana: tudi če je račun ročno v kategoriji Trgovina, to niso nakupi živil.
+const RESTAURANT = /mc ?donald|burger king|\bkfc\b|subway|restavracij|gostiln|pizzeri|kebab|\bbistro\b|kavarn|\bbar\b/;
+const normalize = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, '');
+
 // Skupine, ki zdržijo dlje: tu se splača kupiti na zalogo, ko je akcija.
 export const STORABLE = new Set(['shramba', 'pijace', 'alkohol', 'zamrznjeno', 'drogerija', 'zajtrk', 'sladko', 'zivali']);
 
-/** Vse postavke z računov kot nakupi: { key, name, date, store, amount, qty, kg, disc, g, unit (cena na kos) }. */
+/**
+ * Ali je račun iz trgovine z živili: znana veriga (Mercator, Spar …) ali vsaj del računa v kategoriji Trgovina.
+ * Računi iz restavracij (McDonald's), lekarn ipd. niso nakupi: ne gredo v zalogo, primerjavo cen in statistiko.
+ * parts: vse transakcije istega računa.
+ */
+export function isGroceryReceipt(parts) {
+  if (parts.some(t => storeOf(t.description))) return true;
+  if (parts.some(t => RESTAURANT.test(normalize(t.description ?? '')))) return false;
+  if (parts.some(t => t.categoryId === 'groceries')) return true;
+  return parts.every(t => !t.categoryId); // brez kategorije (stari zapisi): ne izločim
+}
+
+/** Postavke z računov iz trgovin z živili kot nakupi: { key, name, date, store, amount, qty, kg, disc, g, unit (cena na kos) }. */
 export function purchases(transactions) {
   const out = [];
+  const receipts = new Map();
+  for (const t of transactions) if (t.source === 'receipt' && t.receiptId) receipts.set(t.receiptId, [...(receipts.get(t.receiptId) ?? []), t]);
+  const grocery = new Map([...receipts].map(([id, parts]) => [id, isGroceryReceipt(parts)]));
   for (const t of transactions) {
     if (t.source !== 'receipt' || !t.items?.length || !t.date) continue;
+    if (!(t.receiptId ? grocery.get(t.receiptId) : isGroceryReceipt([t]))) continue;
     for (const i of t.items) {
       const key = itemKey(i.name);
       if (!key || !(i.amount > 0)) continue;

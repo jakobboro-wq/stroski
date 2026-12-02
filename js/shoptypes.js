@@ -36,13 +36,18 @@ export function validateTypes(data, keys = null) {
 
 /**
  * Tedenska sprememba (delta) združena z dosedanjo razvrstitvijo: nove in spremenjene vrste ter izdelki se
- * prepišejo, ničesar se ne briše (opravilo tako ne more izgubiti dosedanjega dela).
+ * prepišejo, opravilo samo ne more ničesar izbrisati. Odpadejo le izdelki, ki jih aplikacija ni več poslala
+ * (`keys`: npr. račun iz restavracije), in vrste, ki potem nimajo nobenega izdelka.
  * delta: { types?, items?, note? }
  */
-export function mergeTypes(prev, delta) {
+export function mergeTypes(prev, delta, keys = null) {
+  const old = Object.entries(prev?.items ?? {}).filter(([k]) => !keys || keys.has(k));
+  const items = { ...Object.fromEntries(old), ...(delta?.items ?? {}) };
+  const used = new Set(Object.values(items).map(i => i?.t).filter(Boolean));
+  const types = { ...(prev?.types ?? {}), ...(delta?.types ?? {}) };
   return {
-    types: { ...(prev?.types ?? {}), ...(delta?.types ?? {}) },
-    items: { ...(prev?.items ?? {}), ...(delta?.items ?? {}) },
+    types: keys ? Object.fromEntries(Object.entries(types).filter(([id]) => used.has(id))) : types,
+    items,
     note: delta?.note ?? prev?.note ?? '',
   };
 }

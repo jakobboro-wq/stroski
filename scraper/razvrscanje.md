@@ -10,7 +10,8 @@ in s trenutnimi akcijami. Cene in primerjavo izračuna aplikacija sama; ti samo 
    `data` je dosedanja razvrstitev (ali `null` ob prvem zagonu).
 2. Za vsakega uporabnika zapiši **samo spremembo** v `/tmp/razvrsti/out.json`:
    `[{ "user_id": "...", "types": {nove ali popravljene vrste}, "items": {novi ali prestavljeni izdelki}, "note": "..." }]`.
-   Skripta jo združi z dosedanjo `data`; ničesar ne briše. Novi izdelki = `items` iz `jobs.json`, katerih `key` še ni v `data.items`.
+   Skripta jo združi z dosedanjo `data`. Sama odstrani samo izdelke, ki jih aplikacija ni več poslala (npr. račun iz
+   restavracije), in vrste brez izdelkov. Aplikacija pošilja samo račune iz trgovin z živili. Novi izdelki = `items` iz `jobs.json`, katerih `key` še ni v `data.items`.
 3. `node scraper/razvrsti.mjs akcije /tmp/razvrsti/out.json` izpiše, katere današnje akcije ujamejo besede vsake vrste iz `out.json`
    (da preveriš obstoječo vrsto, jo kopiraj v `out.json`).
    Popravi `terms`/`not`, dokler ne ujamejo pravih izdelkov (in ne napačnih, npr. piščančje hrenovke pri filejih).
