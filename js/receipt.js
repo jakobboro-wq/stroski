@@ -244,7 +244,8 @@ function findItems(lines) {
  */
 export function parseReceipt(text, { rules = [], names = [], itemRules = {}, today = new Date().toISOString().slice(0, 10) } = {}) {
   // Razmike med stolpci (≥ 2 presledka) ohranim kot tri presledke: po njih se loči ime od številk.
-  const lines = String(text ?? '').split(/\r?\n/).map(l => l.replace(/\t/g, '   ').replace(/ {3,}/g, '   ').trim()).filter(Boolean);
+  // Znak za množenje (»3×«, Lidl) bralnik vrne kot ×; računam z navadnim x.
+  const lines = String(text ?? '').split(/\r?\n/).map(l => l.replace(/[×✕✖]/g, 'x').replace(/\t/g, '   ').replace(/ {3,}/g, '   ').trim()).filter(Boolean);
   const store = findStore(lines, rules, names);
   const items = findItems(lines).map(i => ({ ...i, g: classify(i.name), categoryId: itemRules[itemKey(i.name)] ?? null }));
   const itemsSum = round2(items.reduce((s, i) => s + i.amount, 0));
