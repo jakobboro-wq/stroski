@@ -175,14 +175,34 @@ function nameSegment(line) {
   return line.replace(/(\s+(-?[\d.,]+%?[A-E]?|[A-E]))+\s*$/i, '');
 }
 
+// Vrstica s samo količino, brez zneska (Lidl, Hofer: »3 x 0,22« pod ali nad imenom, znesek je v vrstici z imenom).
+const QTY_ONLY = /^(\d+(?:[.,]\d{1,3})?)\s*(kos|kom|kg)?\s*[x*]\s*(\d+[.,]\d{2})\s*(?:eur|€)?\s*[A-E]?$/i;
+
+/** { qty } ali { kg } iz vrstice s samo količino, če se izide z zneskom `amount`; sicer null. */
+function qtyLineFits(m, amount) {
+  const n = Number(m[1].replace(',', '.')), unit = Number(m[3].replace(',', '.'));
+  if (!(n > 0) || !close(n * unit, amount)) return null;
+  if (/kg/i.test(m[2] ?? '') || !Number.isInteger(n)) return { kg: Math.round(n * 1000) / 1000 };
+  return n > 1 ? { qty: n } : {};
+}
+
 function findItems(lines) {
   const items = [];
   let pendingName = '';
+  let pendingQty = null; // »3 x 0,22« pred imenom
   let started = false;
   for (const raw of lines) {
     const line = raw.trim();
     const text = normalize(line);
     if (!line) continue;
+    const qm = line.match(QTY_ONLY);
+    if (qm) {
+      const last = items.at(-1);
+      const fit = last && last.qty == null && last.kg == null ? qtyLineFits(qm, last.amount) : null;
+      if (fit) Object.assign(last, fit);
+      else pendingQty = qm;
+      continue;
+    }
     // Po vsoti so samo še plačilo, davki in noga računa.
     if (started && END_OF_ITEMS.test(text)) break;
     const amounts = amountsIn(line);
@@ -210,7 +230,9 @@ function findItems(lines) {
     if (amount === 0 || amount > 5000) continue;
     started = true;
     const ex = explainLine(numbersIn(line.slice(head.length)), amount);
-    const extra = ex ? { ...(ex.qty && { qty: ex.qty }), ...(ex.kg && { kg: ex.kg }), ...(ex.disc > 0 && { disc: ex.disc }) } : qtyOf(line);
+    let extra = ex ? { ...(ex.qty && { qty: ex.qty }), ...(ex.kg && { kg: ex.kg }), ...(ex.disc > 0 && { disc: ex.disc }) } : qtyOf(line);
+    if (pendingQty && extra.qty == null && extra.kg == null) extra = { ...extra, ...(qtyLineFits(pendingQty, amount) ?? {}) };
+    pendingQty = null;
     items.push({ name: name.slice(0, 60), amount, ...extra });
   }
   return items;

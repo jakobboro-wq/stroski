@@ -141,3 +141,12 @@ test('okrajšava »ČOK.« (Mercator) je sladkarija', async () => {
   assert.equal(classify('COK.KINDER BUENO 3X43G'), 'sladko');
   assert.equal(classify('ČOK.LEŠNIK 100G'), 'sladko');
 });
+
+test('Lidl: količina v svoji vrstici (»3 x 0,22«) pod ali nad imenom', () => {
+  const names = [{ pattern: 'lidl', builtin: true }];
+  const shape = t => parseReceipt(t, { names, today: TODAY }).items.map(i => [i.name, i.amount, i.qty ?? null, i.kg ?? null]);
+  assert.deepEqual(shape('Lidl\nZEMLJA   0,66 B\n3 x 0,22\nMLEKO 1L   1,09 B\nSKUPAJ   1,75'), [['ZEMLJA', 0.66, 3, null], ['MLEKO 1L', 1.09, null, null]]);
+  assert.deepEqual(shape('Lidl\n3x 0,22\nZEMLJA   0,66 B\nSKUPAJ   0,66'), [['ZEMLJA', 0.66, 3, null]]);
+  assert.deepEqual(shape('Lidl\nJABOLKA   1,05 B\n0,750 kg x 1,40\nSKUPAJ   1,05'), [['JABOLKA', 1.05, null, 0.75]]);
+  assert.deepEqual(shape('Lidl\nZEMLJA   0,66 B\n2 x 0,50\nSKUPAJ   0,66'), [['ZEMLJA', 0.66, null, null]]); // se ne izide: ne ugibam
+});
