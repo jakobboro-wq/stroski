@@ -13,6 +13,7 @@ import { renderPantry } from './views/pantry.js';
 import { renderShoplist } from './views/shoplist.js';
 import { renderCatalog } from './views/catalog.js';
 import { renderStatistics } from './views/statistics.js';
+import { renderCompare } from './views/compare.js';
 import { lastShopTab } from './views/shop-nav.js';
 
 const routes = {
@@ -25,6 +26,7 @@ const routes = {
   seznam: renderShoplist,
   akcije: renderDeals,
   izdelki: renderCatalog,
+  cene: renderCompare,
   uvoz: renderImport,
   nastavitve: renderSettings,
 };

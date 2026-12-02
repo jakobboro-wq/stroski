@@ -943,3 +943,21 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .pi-table tr.best td { font-weight: 600; background: var(--accent-soft); }
 .pi-table tr.later td { color: var(--muted); }
 #catMore > summary { cursor: pointer; font-weight: 600; }
+
+/* Nakupi → Cene */
+.cmp { padding: 0; overflow: hidden; }
+.cmp-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cmp-head .tx-main { flex: 1; min-width: 0; }
+.cmp-head .tx-meta { white-space: normal; }
+.pill.good { color: var(--good); }
+.cmp-body { padding: 0 14px 14px; display: grid; gap: 8px; }
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.cmp-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 6px 4px 0; }
+.cmp-table td { padding: 6px 6px 6px 0; border-top: 1px solid var(--line); }
+.cmp-table tr.best td { color: var(--good); font-weight: 600; }
+.cmp-deals { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.cmp-deals li { display: flex; justify-content: space-between; gap: 10px; }
+.cmp-deals li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 420px) { .subtabs a { padding: 8px 4px; font-size: 13px; } }
+.cmp-opt { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; font-size: 14px; }
+.cmp-opt input { margin-top: 3px; }

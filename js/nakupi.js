@@ -1,4 +1,4 @@
-// Samostojna aplikacija »Nakupi« (nakupi/index.html): samo Shramba, Akcije, Seznam, Izdelki in slikanje računov.
+// Samostojna aplikacija »Nakupi« (nakupi/index.html): samo Shramba, Akcije, Seznam, Izdelki, Cene in slikanje računov.
 // Ista koda in ista oblika podatkov kot Stroški, a brez pregleda stroškov, ur in premoženja.
 // Vsak uporabnik ima svoj račun in svoje šifrirane podatke (sinhronizacija v nastavitvah).
 
@@ -9,10 +9,11 @@ import { renderDeals } from './views/deals.js';
 import { renderPantry } from './views/pantry.js';
 import { renderShoplist } from './views/shoplist.js';
 import { renderCatalog } from './views/catalog.js';
+import { renderCompare } from './views/compare.js';
 import { renderShopSettings } from './views/shop-settings.js';
 import { lastShopTab } from './views/shop-nav.js';
 
-const routes = { zaloga: renderPantry, akcije: renderDeals, seznam: renderShoplist, izdelki: renderCatalog, nastavitve: renderShopSettings };
+const routes = { zaloga: renderPantry, akcije: renderDeals, seznam: renderShoplist, izdelki: renderCatalog, cene: renderCompare, nastavitve: renderShopSettings };
 
 const view = document.getElementById('view');
 let lastRoute = null;

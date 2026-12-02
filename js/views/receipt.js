@@ -1,5 +1,6 @@
 // Slikan račun: branje na napravi, pregled postavk in shranjevanje po kategorijah.
 
+import { syncShopNames } from './compare.js';
 import { state, allRules, accounts, saveTransactions, addRule, getSetting, saveSetting, BASE_CURRENCY } from '../store.js';
 import { builtinRules, matchRule, FALLBACK_CATEGORY } from '../categorize.js';
 import { parseReceipt, receiptTransactions, itemKey, suggestItemCategory } from '../receipt.js';
@@ -184,6 +185,7 @@ form.addEventListener('submit', async e => {
     if (!i.categoryId && known[key]) { delete known[key]; learned = true; }
   }
   if (learned) await saveSetting({ id: 'receipts', items: known });
+  syncShopNames().catch(err => console.warn('Imena izdelkov za razvrščanje', err)); // ni nujno, poskusi znova ob odprtju Cen
   // Trgovina z novo kategorijo postane pravilo (velja tudi za uvoz izpiska).
   if (store.length >= 3 && storeCategoryId !== current.guessed) await addRule(store, storeCategoryId);
 

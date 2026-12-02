@@ -1,4 +1,4 @@
-// Skupna glava zavihka Nakupi: podzavihki Shramba, Akcije, Seznam in Izdelki ter gumb za slikanje računa.
+// Skupna glava zavihka Nakupi: podzavihki Shramba, Akcije, Seznam, Izdelki in Cene ter gumb za slikanje računa.
 
 import { scanReceipt } from './receipt.js';
 
@@ -8,6 +8,7 @@ export const SHOP_TABS = [
   { route: 'akcije', label: 'Akcije', icon: '🏷️' },
   { route: 'seznam', label: 'Seznam', icon: '📝' },
   { route: 'izdelki', label: 'Izdelki', icon: '📚' },
+  { route: 'cene', label: 'Cene', icon: '⚖️' },
 ];
 
 /** Zadnji odprti podzavihek (za gumb Nakupi v meniju). */
