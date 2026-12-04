@@ -961,3 +961,16 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 @media (max-width: 420px) { .subtabs a { padding: 8px 4px; font-size: 13px; } }
 .cmp-opt { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; font-size: 14px; }
 .cmp-opt input { margin-top: 3px; }
+.pill.bad { color: var(--bad); }
+.cmp-head .pill { flex-shrink: 0; }
+@media (max-width: 480px) { .cmp-head { flex-wrap: wrap; } .cmp-head .tx-main { flex-basis: calc(100% - 50px); } }
+.rtc-margin { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.rtc-margin input { width: 4em; text-align: right; }
+.rtc-add { display: flex; gap: 8px; margin: 8px 0; }
+.rtc-add select { flex: 1; min-width: 0; }
+.rtc-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.rtc-forms form { display: grid; gap: 6px; align-content: start; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+.rtc-pcs { width: 3.5em; }
+.rtc-moves { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 14px; }
+.rtc-moves li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cmp-body > p.small { margin: 0; }

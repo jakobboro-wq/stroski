@@ -1,4 +1,5 @@
-// Skupna glava zavihka Nakupi: podzavihki Shramba, Akcije, Seznam, Izdelki in Cene ter gumb za slikanje računa.
+// Skupna glava zavihka Nakupi: podzavihki Shramba, Akcije, Seznam, Izdelki, Cene (in RTC samo v glavni aplikaciji)
+// ter gumb za slikanje računa.
 
 import { scanReceipt } from './receipt.js';
 
@@ -9,11 +10,13 @@ export const SHOP_TABS = [
   { route: 'seznam', label: 'Seznam', icon: '📝' },
   { route: 'izdelki', label: 'Izdelki', icon: '📚' },
   { route: 'cene', label: 'Cene', icon: '⚖️' },
+  { route: 'rtc', label: 'RTC', icon: '🧊', main: true }, // hladilnik v službi: ne v Nakupih za punco
 ];
+const tabs = () => SHOP_TABS.filter(t => !t.main || !document.body.classList.contains('shop-only'));
 
 /** Zadnji odprti podzavihek (za gumb Nakupi v meniju). */
 export function lastShopTab() {
-  try { return SHOP_TABS.some(t => t.route === localStorage.getItem(LAST_KEY)) ? localStorage.getItem(LAST_KEY) : 'zaloga'; } catch { return 'zaloga'; }
+  try { return tabs().some(t => t.route === localStorage.getItem(LAST_KEY)) ? localStorage.getItem(LAST_KEY) : 'zaloga'; } catch { return 'zaloga'; }
 }
 
 export function shopHeader(active) {
@@ -24,7 +27,7 @@ export function shopHeader(active) {
       <label class="btn">📄 PDF<input type="file" accept="application/pdf,.pdf" class="shop-scan" aria-label="Uvozi račun v PDF" hidden></label></span>
     </header>
     <nav class="subtabs" aria-label="Nakupi">
-      ${SHOP_TABS.map(t => `<a href="#/${t.route}"${t.route === active ? ' class="on" aria-current="page"' : ''}>${t.icon} ${t.label}</a>`).join('')}
+      ${tabs().map(t => `<a href="#/${t.route}"${t.route === active ? ' class="on" aria-current="page"' : ''}>${t.icon} ${t.label}</a>`).join('')}
     </nav>`;
 }
 

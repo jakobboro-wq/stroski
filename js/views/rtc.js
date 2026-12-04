@@ -1,0 +1,185 @@
+// Nakupi → RTC: hladilnik v službi. Samo v glavni aplikaciji (ne v Nakupih za punco).
+// Izdelki so iz knjižnice (Izdelki) z oznako rtc; nakupi pridejo z računov, vlaganja, cene in štetja vpišeš tu.
+
+import { state, getSetting, saveSetting } from '../store.js';
+import { productOffers, productSummary, withPieceSize } from '../catalog.js';
+import { rtcLots, rtcStatus, rtcTotals } from '../rtc.js';
+import { purchases } from '../pantry.js';
+import { storeOf } from '../shoplist.js';
+import { STORE_NAMES } from '../deals.js';
+import { availableDeals } from './deals.js';
+import { shopHeader, bindShopHeader } from './shop-nav.js';
+import { esc, money, plural, todayISO, toast, ask } from '../ui.js';
+
+const PCS = ['kos', 'kosa', 'kosi', 'kosov'];
+const open = new Set();
+const fmtDay = iso => { const [, m, d] = iso.split('-'); return `${+d}. ${+m}.`; };
+const store = s => (s ? STORE_NAMES[s] ?? s : '');
+const num = v => { const n = Number(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : NaN; };
+const numText = v => (v != null ? String(v).replace('.', ',') : '');
+const priceText = v => (v != null ? v.toFixed(2).replace('.', ',') : '');
+const newId = () => `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+
+const catalog = () => (getSetting('catalog', { products: [] }).products ?? []).map(p => ({ ...p, variant: p.variant ?? [] }));
+const saveCatalog = list => saveSetting({ id: 'catalog', products: list });
+const ledger = () => ({ margin: 20, moves: [], overrides: {}, ...getSetting('rtc', {}) });
+const saveLedger = changes => saveSetting({ ...ledger(), ...changes, id: 'rtc' });
+
+const KIND = { in: 'vložil', count: 'preštel', price: 'cena na tablici', buy: 'nakup brez računa' };
+
+/** Zdajšnja akcija v trgovini (cena na kos, če ima izdelek velikost) ali null. */
+function dealNow(product, deals, today) {
+  const offers = productOffers(product, { deals }, today);
+  const p = withPieceSize(product, offers);
+  const s = productSummary(p, offers, today);
+  return s.now && p.size ? s.now : null;
+}
+
+function card(c, margin) {
+  const { p, s, deal } = c;
+  const isOpen = open.has(p.id);
+  const base = s.homeCost ?? s.lastCost;
+  const pills = [
+    s.loss && '<span class="pill bad">pod nabavno ceno</span>',
+    s.promo && `<span class="pill">akcija ${esc(money(s.promo))}</span>`,
+    deal && base != null && deal.eq < base * 0.97 && `<span class="pill good">v trgovini ${esc(money(deal.eq))}</span>`,
+    !s.loss && s.price != null && s.suggest != null && Math.abs(s.suggest - s.price) >= 0.095 && `<span class="pill">predlog ${esc(money(s.suggest))}</span>`,
+  ].filter(Boolean);
+  const meta = [
+    `doma ${s.home}`,
+    `v hladilniku ${s.counted && s.fridgeEst !== s.fridge ? '~' : ''}${s.fridgeEst}`,
+    s.price != null && `na tablici ${money(s.price)}`,
+  ].filter(Boolean).join(' · ');
+  return `
+    <section class="card cmp" data-id="${esc(p.id)}">
+      <button type="button" class="cmp-head" aria-expanded="${isOpen}">
+        <span class="emoji-badge">🧊</span>
+        <span class="tx-main"><span class="tx-desc">${esc(p.name)}${p.size ? ` <span class="muted">${esc(p.size)}</span>` : ''}</span>
+          <span class="tx-meta">${esc(meta)}</span></span>
+        ${pills.join('')}
+      </button>
+      ${isOpen ? body(c, margin) : ''}
+    </section>`;
+}
+
+function body({ p, s, deal }, margin) {
+  const base = s.homeCost ?? s.lastCost;
+  const facts = [
+    base != null ? `Nabavna cena: <b>${esc(money(base))}/kos</b>${s.homeCost != null ? ' (kosi doma)' : ' (zadnji nakup)'}${s.avgCost != null && s.avgCost !== base ? `, povprečno ${esc(money(s.avgCost))}` : ''}.` : 'Nabavna cena še ni znana: slikaj račun ali vpiši nakup brez računa.',
+    s.suggest != null ? `Predlagana cena pri marži ${esc(margin)} %: <b>${esc(money(s.suggest))}</b>${s.price != null ? ` (zdaj na tablici ${esc(money(s.price))})` : ''}.` : '',
+    s.counted ? `V hladilniku: ${s.fridgeEst !== s.fridge ? `ocena <b>~${esc(s.fridgeEst)}</b>` : `<b>${esc(s.fridge)}</b>`} (zadnje štetje ${esc(fmtDay(s.counted.date))}: ${esc(s.counted.qty)}${s.fridge !== s.counted.qty ? `, od takrat vloženih ${esc(s.fridge - s.counted.qty)}` : ''}).` : s.loads.length ? `V hladilniku: ${esc(s.fridge)} vloženih, še nič preštetih.` : '',
+    s.rate != null ? `Prodaja: ${esc(numText(s.rate))} kosov na teden${s.weeksLeft != null ? `, zaloge v hladilniku za ~${s.weeksLeft < 2 ? esc(plural(Math.max(1, Math.round(s.weeksLeft * 7)), ['dan', 'dneva', 'dni', 'dni'])) : `${esc(numText(Math.round(s.weeksLeft)))} tednov`}` : ''}.` : s.loads.length ? 'Hitrost prodaje bo znana po prvem štetju.' : '',
+    s.sold ? `Prodanih ${esc(plural(s.sold, PCS))} za ${esc(money(s.revenue))}, zaslužek <b>${esc(money(s.profit))}</b>.` : '',
+    s.loss ? `⚠️ Cena na tablici je pod nabavno ceno kosov v hladilniku (${esc(money(s.fridgeCost))}).` : '',
+    s.promo ? `💡 Gre počasi: z akcijo ${esc(money(s.promo))} bi zalogo hitreje prodal in še pokril nabavno ceno.` : '',
+    deal ? `🏷️ Zdaj v akciji: ${esc(store(deal.s))} ${esc(money(deal.eq))}/kos${deal.to ? ` do ${esc(fmtDay(deal.to))}` : ''}${base != null && deal.eq < base * 0.97 ? ' – ceneje od tvoje nabavne, splača se nakupiti.' : '.'}` : '',
+    s.noCost ? `Brez nabavne cene: ${esc(plural(s.noCost, PCS))} (vložil si več, kot je kosov na računih; slikaj račun ali vpiši nakup brez računa).` : '',
+  ].filter(Boolean);
+  const moves = [...s.loads, ...s.counts, ...ledger().moves.filter(m => m.pid === p.id && (m.kind === 'price' || m.kind === 'buy'))]
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const suggestIn = s.suggest ?? s.price;
+  return `
+    <div class="cmp-body">
+      ${facts.map(f => `<p class="small">${f}</p>`).join('')}
+      <div class="rtc-forms">
+        <form data-kind="in"><b>Vložil v hladilnik</b>
+          <label class="field">Kosov<input name="qty" inputmode="numeric" required></label>
+          <label class="field">Cena na tablici (€/kos)<input name="price" inputmode="decimal" value="${esc(priceText(suggestIn))}" required></label>
+          <button class="btn small primary">Vpiši</button></form>
+        <form data-kind="count"><b>Preštel</b>
+          <label class="field">Kosov v hladilniku<input name="qty" inputmode="numeric" required></label>
+          <button class="btn small">Vpiši</button></form>
+        <form data-kind="price"><b>Nova cena na tablici</b>
+          <label class="field">€/kos<input name="price" inputmode="decimal" value="${esc(priceText(s.promo ?? s.suggest))}" required></label>
+          <button class="btn small">Vpiši</button></form>
+        <form data-kind="buy"><b>Nakup brez računa</b>
+          <label class="field">Kosov<input name="qty" inputmode="numeric" required></label>
+          <label class="field">€/kos<input name="price" inputmode="decimal" required></label>
+          <button class="btn small">Vpiši</button></form>
+      </div>
+      <div class="sub-label">Nakupi z računov</div>
+      ${s.lots.filter(l => l.src === 'receipt').length ? `<table class="cmp-table"><thead><tr><th>Dan</th><th>Račun</th><th>Kosov</th><th>€/kos</th></tr></thead><tbody>
+        ${s.lots.filter(l => l.src === 'receipt').map(l => `<tr><td>${esc(fmtDay(l.date))}</td><td>${esc(store(l.store))}<br><small class="muted">${esc(l.name)}</small></td>
+          <td><input class="rtc-pcs" data-line="${esc(l.id)}" inputmode="numeric" value="${l.pcs}" aria-label="Kosov za hladilnik"></td><td>${esc(money(l.cost))}</td></tr>`).join('')}
+      </tbody></table><p class="muted small">Kosov 0 = nakup ni za hladilnik (npr. zase). Ime izdelka in iskalne besede urediš v 📚 Izdelki.</p>`
+        : '<p class="muted small">Na slikanih računih še ni tega izdelka. Če ga ne najde, dodaj okrajšavo z računa med iskalna imena v 📚 Izdelki.</p>'}
+      ${moves.length ? `<div class="sub-label">Vpisi</div><ul class="rtc-moves">${moves.map(m => `<li><span>${esc(fmtDay(m.date))} · ${esc(KIND[m.kind])}${m.qty != null ? ` ${esc(plural(m.qty, PCS))}` : ''}${m.price ? ` · ${esc(money(m.price))}` : ''}${m.kind === 'count' && m.sold ? ` <small class="muted">(prodanih ${m.sold})</small>` : ''}${m.kind === 'in' && m.cost != null ? ` <small class="muted">(nabavna ${esc(money(m.cost))})</small>` : ''}</span>
+        <button type="button" class="btn ghost small" data-del="${esc(m.id)}" aria-label="Izbriši vpis">✕</button></li>`).join('')}</ul>` : ''}
+      <button type="button" class="btn ghost small danger" data-remove="${esc(p.id)}">Odstrani iz hladilnika RTC</button>
+    </div>`;
+}
+
+export function renderRtc(view) {
+  const today = todayISO();
+  const rerender = () => { if (location.hash.startsWith('#/rtc')) renderRtc(view); };
+  const L = ledger();
+  const all = catalog();
+  const mine = all.filter(p => p.rtc);
+  const buys = purchases(state.transactions);
+  const deals = availableDeals(today, rerender);
+  const list = mine.map(p => {
+    const lots = rtcLots(p, buys, { storeOf, overrides: L.overrides, moves: L.moves });
+    return { p, s: rtcStatus(p, lots, L.moves, { margin: L.margin, today }), deal: dealNow(p, deals, today) };
+  });
+  const t = rtcTotals(list.map(c => c.s));
+  const others = all.filter(p => !p.rtc);
+
+  view.innerHTML = `
+    ${shopHeader('rtc')}
+    <section class="card">
+      <div class="card-head spread"><h2>🧊 Hladilnik RTC</h2>
+        <label class="rtc-margin">Marža <input id="rtcMargin" inputmode="numeric" value="${esc(L.margin)}"> %</label></div>
+      ${list.length ? `<p class="small">Prodanih ${esc(plural(t.sold, PCS))} za ${esc(money(t.revenue))} · zaslužek <b>${esc(money(t.profit))}</b> · zaloga vredna ${esc(money(t.stock))} (po nabavni ceni)</p>
+        <p class="muted small">Prodano se izračuna iz štetij: vloženo − preštetih kosov. Nabavna cena gre po vrstnem redu nakupov (najprej najstarejši kosi).</p>` : '<p class="muted small">Dodaj izdelke, ki jih nosiš v hladilnik. Nakupi z računov se potem štejejo sami.</p>'}
+      ${others.length ? `<div class="rtc-add"><select id="rtcPick" aria-label="Izdelek iz knjižnice"><option value="">Dodaj izdelek iz knjižnice …</option>${others.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.size ? ` ${esc(p.size)}` : ''}</option>`).join('')}</select>
+        <button type="button" class="btn small" id="rtcAdd">Dodaj</button></div>` : ''}
+      <p class="muted small">Novega izdelka ni v seznamu? Najprej ga poišči in shrani v <a href="#/izdelki">📚 Izdelki</a> (z velikostjo kosa, npr. »43 g«, da se pakiranja preštejejo pravilno).</p>
+      <p class="muted small">1 kos = toliko, kot prodaš naenkrat: pri Kinder Buenu en paketek 43 g (2 palčki), zato je »3 x 43 g« 3 kosi.</p>
+    </section>
+    ${list.map(c => card(c, L.margin)).join('')}`;
+
+  bindShopHeader(view);
+  view.querySelectorAll('.cmp-head').forEach(b => b.addEventListener('click', () => {
+    const id = b.closest('.cmp').dataset.id;
+    if (open.has(id)) open.delete(id); else open.add(id);
+    rerender();
+  }));
+  view.querySelector('#rtcMargin').addEventListener('change', async e => {
+    const m = num(e.target.value);
+    if (!(m >= 0 && m < 500)) { toast('Marža mora biti med 0 in 500 %.'); return; }
+    await saveLedger({ margin: m });
+  });
+  view.querySelector('#rtcAdd')?.addEventListener('click', async () => {
+    const id = view.querySelector('#rtcPick').value;
+    if (!id) return;
+    await saveCatalog(catalog().map(p => (p.id === id ? { ...p, rtc: true } : p)));
+    open.add(id);
+  });
+  view.querySelectorAll('.rtc-forms form').forEach(f => f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const pid = f.closest('.cmp').dataset.id;
+    const kind = f.dataset.kind;
+    const qty = f.qty ? Math.round(num(f.qty.value)) : null;
+    const price = f.price ? Math.round(num(f.price.value) * 100) / 100 : null;
+    if (f.qty && !(kind === 'count' ? qty >= 0 : qty > 0)) { toast('Vpiši število kosov.'); return; }
+    if (f.price && !(price > 0)) { toast('Vpiši ceno.'); return; }
+    const move = { id: newId(), date: today, pid, kind, ...(qty != null ? { qty } : {}), ...(price != null ? { price } : {}) };
+    await saveLedger({ moves: [...ledger().moves, move] });
+    // Cena na tablici je tudi prodajna cena v Izdelkih (zaslužek pri akcijah).
+    if (kind === 'in' || kind === 'price') await saveCatalog(catalog().map(p => (p.id === pid ? { ...p, sell: price } : p)));
+    toast('Vpisano');
+  }));
+  view.querySelectorAll('.rtc-pcs').forEach(input => input.addEventListener('change', async () => {
+    const n = Math.round(num(input.value));
+    if (!(n >= 0)) { toast('Vpiši število kosov.'); return; }
+    await saveLedger({ overrides: { ...ledger().overrides, [input.dataset.line]: n } });
+  }));
+  view.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
+    if (!(await ask('Izbrišem ta vpis?', { yes: 'Izbriši', danger: true }))) return;
+    await saveLedger({ moves: ledger().moves.filter(m => m.id !== b.dataset.del) });
+  }));
+  view.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', async () => {
+    if (!(await ask('Odstranim izdelek iz hladilnika RTC? Vpisi ostanejo shranjeni, izdelek ostane v knjižnici.', { yes: 'Odstrani', danger: true }))) return;
+    await saveCatalog(catalog().map(p => (p.id === b.dataset.remove ? { ...p, rtc: false } : p)));
+  }));
+}

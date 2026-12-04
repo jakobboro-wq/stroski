@@ -1,0 +1,163 @@
+// Hladilnik v službi (RTC): izdelki, ki jih nakupiš in prodajaš sodelavcem (tablica s karticami).
+// Nakupi pridejo z računov (izdelki iz knjižnice z oznako rtc), vlaganja, cene na tablici in štetja vpišeš sam.
+// Iz tega: zaloga doma in v hladilniku, nabavna cena po vrstnem redu nakupa (FIFO), predlog prodajne
+// cene (nabavna + marža), hitrost prodaje in zaslužek. Brez brskalnika, da se da preizkusiti.
+//
+// Premiki (nastavitev »rtc«): { id, date, pid, kind: 'in' | 'count' | 'price' | 'buy', qty?, price? }
+//   in    – vložil qty kosov v hladilnik, na tablici nastavil ceno price (€/kos)
+//   count – preštel: v hladilniku je qty kosov
+//   price – spremenil ceno na tablici za vse kose v hladilniku
+//   buy   – nakup brez slikanega računa: qty kosov po price (€/kos)
+
+import { norm, packSize } from './products.js';
+import { productOffers, offerKey } from './catalog.js';
+
+const round2 = v => Math.round(v * 100) / 100;
+const DAY = 86400000;
+const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
+
+/** Zaokroži navzgor na korak (0,10 €), brez napake plavajoče vejice. */
+export const roundUp = (v, step = 0.1) => round2(Math.ceil(round2(v / step) - 1e-9) * step);
+
+/** Predlagana prodajna cena: nabavna + marža (%), zaokroženo navzgor na 0,10 €. */
+export const suggestPrice = (cost, margin, step = 0.1) => (cost > 0 ? roundUp(cost * (1 + (margin ?? 0) / 100), step) : null);
+
+/** Kosov v postavki računa: količina × kosov v pakiranju (»3 x 43 g« pri kosu 43 g → 3). */
+export function piecesOf(name, qty, size) {
+  const n = qty > 0 ? qty : 1;
+  const one = packSize(size);
+  const all = packSize(name);
+  if (!one || !all || one.unit !== all.unit) return n;
+  return n * Math.max(1, Math.round(all.qty / one.qty));
+}
+
+/** Oznaka postavke z računa (za ročni popravek števila kosov ali izločitev). */
+export const lineId = p => `${p.date}|${norm(p.name)}|${p.amount}`;
+
+/**
+ * Nakupi izdelka kot serije (loti): z računov (ista pravila kot v Izdelkih: zavrnjena ali druga različica
+ * ne štejejo) in ročni nakupi. overrides: { [lineId]: kosov } (0 = ne šteje za hladilnik).
+ * Vrne [{ id, date, store, name, pcs, cost (€/kos, plačano s popusti), src: 'receipt' | 'buy' }] po datumu.
+ */
+export function rtcLots(product, purchases, { storeOf = () => null, overrides = {}, moves = [], from = '' } = {}) {
+  const ok = new Set(productOffers(product, { purchases, storeOf }, '9999-12-31')
+    .filter(o => o.source === 'mine').map(o => o.key));
+  const lots = [];
+  for (const p of purchases) {
+    if (p.date < from) continue;
+    const store = storeOf(p.store);
+    if (!store || !ok.has(`mine:${offerKey(store, p.name)}`)) continue;
+    const id = lineId(p);
+    const pcs = overrides[id] ?? piecesOf(p.name, p.qty, product.size);
+    if (!(pcs > 0)) continue;
+    lots.push({ id, date: p.date, store, name: p.name, pcs, cost: round2(p.amount / pcs), paid: p.amount, src: 'receipt' });
+  }
+  for (const m of moves) {
+    if (m.pid === product.id && m.kind === 'buy' && m.qty > 0) lots.push({ id: m.id, date: m.date, store: null, name: 'ročni vnos', pcs: m.qty, cost: m.price ?? null, paid: m.price != null ? round2(m.price * m.qty) : null, src: 'buy' });
+  }
+  return lots.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Vzame n kosov iz vrste [{ pcs, cost, ... }] (FIFO). Vrne vzete dele; manjkajoči kosi imajo cost null. */
+function take(queue, n) {
+  const out = [];
+  while (n > 0 && queue.length) {
+    const h = queue[0];
+    const k = Math.min(h.pcs, n);
+    out.push({ ...h, pcs: k });
+    h.pcs -= k;
+    n -= k;
+    if (h.pcs <= 0) queue.shift();
+  }
+  if (n > 0) out.push({ pcs: n, cost: null, missing: true });
+  return out;
+}
+const sumPcs = list => list.reduce((s, x) => s + x.pcs, 0);
+/** Povprečna cena znanih kosov ali null. */
+const avgCost = list => {
+  const known = list.filter(x => x.cost != null);
+  const n = sumPcs(known);
+  return n ? round2(known.reduce((s, x) => s + x.pcs * x.cost, 0) / n) : null;
+};
+
+const SLOW_DAYS = 28; // zaloga v hladilniku za več kot 4 tedne prodaje: predlagaj akcijo
+
+/**
+ * Stanje izdelka. lots: rtcLots, moves: vsi premiki (filtrira po pid), margin v %.
+ * Vrne { home, fridge, fridgeEst, counted, sold, rate (kosov/teden), revenue, cogs, profit,
+ *        homeCost, fridgeCost, lastCost, avgCost, price, suggest, promo, loss, noCost, loads, counts, lots }.
+ */
+export function rtcStatus(product, lots, moves, { margin = 20, today }) {
+  const mine = moves.filter(m => m.pid === product.id && m.kind !== 'buy')
+    .map((m, i) => ({ ...m, i })).sort((a, b) => a.date.localeCompare(b.date) || a.i - b.i);
+  const home = lots.map(l => ({ pcs: l.pcs, cost: l.cost, date: l.date }));
+  const fridge = []; // [{ pcs, cost, price }]
+  let price = null, sold = 0, revenue = 0, cogs = 0, firstIn = null, lastCount = null, noCost = 0;
+  const loads = [], counts = [];
+  // Vlaganje vzame najstarejše kose doma (FIFO), ne glede na datum: račun je lahko slikan šele pozneje.
+  // Če kosov sploh ni (račun ni slikan), so brez nabavne cene (noCost).
+  for (const m of mine) {
+    if (m.kind === 'in' && m.qty > 0) {
+      firstIn ??= m.date;
+      if (m.price > 0) price = m.price;
+      const got = take(home, m.qty);
+      const missing = got.filter(x => x.missing).reduce((s, x) => s + x.pcs, 0);
+      noCost += missing;
+      for (const g of got) fridge.push({ pcs: g.pcs, cost: g.cost, price });
+      loads.push({ ...m, cost: avgCost(got), missing });
+    } else if (m.kind === 'price' && m.price > 0) {
+      price = m.price;
+      for (const f of fridge) f.price = price;
+    } else if (m.kind === 'count' && m.qty >= 0) {
+      const before = sumPcs(fridge);
+      const s = before - m.qty;
+      if (s >= 0) {
+        for (const x of take(fridge, s)) {
+          if (x.missing) continue;
+          sold += x.pcs;
+          revenue += x.pcs * (x.price ?? 0);
+          if (x.cost != null) cogs += x.pcs * x.cost;
+        }
+      } else fridge.push({ pcs: -s, cost: null, price }); // naštel več, kot je bilo vpisano
+      counts.push({ ...m, sold: Math.max(0, s), before });
+      lastCount = m;
+    }
+  }
+  const fridgeNow = sumPcs(fridge);
+  const span = lastCount && firstIn ? Math.max(1, days(firstIn, lastCount.date)) : 0;
+  const rate = span && sold ? sold / span : null; // kosov na dan
+  const since = lastCount ? Math.max(0, days(lastCount.date, today)) : 0;
+  const fridgeEst = lastCount && rate ? Math.max(0, Math.round(fridgeNow - rate * since)) : fridgeNow;
+  const homeCost = avgCost(home);
+  const fridgeCost = avgCost(fridge);
+  const lastCost = [...lots].reverse().find(l => l.cost != null)?.cost ?? null;
+  const base = homeCost ?? lastCost;
+  const suggest = suggestPrice(base, margin);
+  const slow = rate && fridgeEst > 0 && fridgeEst / rate > SLOW_DAYS;
+  const promoPrice = suggestPrice(fridgeCost ?? base, Math.min(margin, 5));
+  return {
+    home: sumPcs(home), fridge: fridgeNow, fridgeEst, counted: lastCount, sold,
+    rate: rate ? round2(rate * 7) : null,
+    weeksLeft: rate && fridgeEst ? round2(fridgeEst / rate / 7) : null,
+    revenue: round2(revenue), cogs: round2(cogs), profit: round2(revenue - cogs),
+    homeCost, fridgeCost, lastCost,
+    avgCost: avgCost(lots.map(l => ({ pcs: l.pcs, cost: l.cost }))),
+    bought: sumPcs(lots),
+    price, suggest,
+    promo: slow && price != null && promoPrice != null && promoPrice < price ? promoPrice : null,
+    loss: price != null && fridgeCost != null && price < fridgeCost,
+    noCost, loads, counts, lots,
+  };
+}
+
+/** Skupaj za vse izdelke: zaslužek, prodani kosi, vrednost zaloge po nabavni ceni. */
+export function rtcTotals(list) {
+  const t = { sold: 0, revenue: 0, profit: 0, stock: 0 };
+  for (const s of list) {
+    t.sold += s.sold;
+    t.revenue += s.revenue;
+    t.profit += s.profit;
+    t.stock += s.home * (s.homeCost ?? s.lastCost ?? 0) + s.fridgeEst * (s.fridgeCost ?? s.lastCost ?? 0);
+  }
+  return { sold: t.sold, revenue: round2(t.revenue), profit: round2(t.profit), stock: round2(t.stock) };
+}

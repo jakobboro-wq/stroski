@@ -14,6 +14,7 @@ import { renderShoplist } from './views/shoplist.js';
 import { renderCatalog } from './views/catalog.js';
 import { renderStatistics } from './views/statistics.js';
 import { renderCompare } from './views/compare.js';
+import { renderRtc } from './views/rtc.js';
 import { lastShopTab } from './views/shop-nav.js';
 
 const routes = {
@@ -27,6 +28,7 @@ const routes = {
   akcije: renderDeals,
   izdelki: renderCatalog,
   cene: renderCompare,
+  rtc: renderRtc,
   uvoz: renderImport,
   nastavitve: renderSettings,
 };
@@ -39,7 +41,7 @@ function render() {
   // »Nakupi« v meniju odpre zadnji podzavihek (Shramba ali Akcije).
   if (path === 'nakupi') { location.replace(`#/${lastShopTab()}`); return; }
   const name = routes[path] ? path : 'pregled';
-  const navName = { zaloga: 'nakupi', akcije: 'nakupi', seznam: 'nakupi', izdelki: 'nakupi', statistika: 'pregled' }[name] ?? name;
+  const navName = { zaloga: 'nakupi', akcije: 'nakupi', seznam: 'nakupi', izdelki: 'nakupi', cene: 'nakupi', rtc: 'nakupi', statistika: 'pregled' }[name] ?? name;
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.route === navName));
   document.getElementById('gearBtn')?.classList.toggle('active', name === 'nastavitve');
   hideTip();
