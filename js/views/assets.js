@@ -7,6 +7,9 @@ import { renderInvestCard, investmentsToday, investmentsInYears } from './invest
 import { renderStockCard, stocksToday } from './stocks.js';
 import { renderSimCard } from './simulation.js';
 import { esc, money, money0, todayISO, ask, toast } from '../ui.js';
+import { moneySplit } from '../theme.js';
+
+const bigMoney = v => { const { main, rest } = moneySplit(v); return `${esc(main)}<small>${esc(rest)}</small>`; };
 
 const num = (v, d = 2) => (v == null || v === '' || Number.isNaN(v) ? '' : Number(v).toLocaleString('sl-SI', { maximumFractionDigits: d, useGrouping: false }));
 const monthYear = iso => { const [y, m] = iso.split('-'); return `${+m}/${y}`; };
@@ -27,19 +30,16 @@ export function renderAssets(view) {
   const hasInvest = state.investments.length > 0;
 
   view.innerHTML = `
-    <header class="page-head"><h1>Premoženje</h1></header>
-
-    <section class="card hero">
+    <section class="hero-band hero-teal">
       <div class="hero-label">Neto premoženje</div>
-      <div class="hero-value ${t.net < 0 ? 'bad' : ''}">${money(t.net)}</div>
-      <p class="muted small">Premoženje <b>${money(t.assets)}</b>${invested > 0 ? ` (od tega naložbe ${money(invested)})` : ''} − dolgovi <b>${money(t.debts)}</b>${yearlyLoss > 0 ? ` · stvari izgubijo približno <b>${money0(yearlyLoss)}</b> vrednosti na leto` : ''}</p>
+      <div class="big-money">${bigMoney(t.net)}</div>
+      <div class="deltas">
+        <span class="delta">premoženje ${money0(t.assets)}</span>
+        <span class="delta">dolgovi ${money0(t.debts)}</span>
+      </div>
+      ${yearlyLoss > 0 || invested > 0 ? `<p class="hero-note">${invested > 0 ? `Od tega naložbe ${money0(invested)}. ` : ''}${yearlyLoss > 0 ? `Stvari izgubijo ~${money0(yearlyLoss)} vrednosti na leto.` : ''}</p>` : ''}
     </section>
-
-    <section class="card" id="simCard"></section>
-
-    <section class="card" id="investCard"></section>
-
-    <section class="card" id="stockCard"></section>
+    <div class="hero-gap"></div>
 
     <div class="two-col">
       <section class="card">
@@ -82,6 +82,12 @@ export function renderAssets(view) {
       </section>
     </div>
 
+    <section class="card" id="investCard"></section>
+
+    <section class="card" id="stockCard"></section>
+
+    <section class="card" id="simCard"></section>
+
     ${state.assets.length || hasInvest ? `
     <section class="card">
       <h2>Napoved</h2>
@@ -90,7 +96,7 @@ export function renderAssets(view) {
         <div class="h-row"><span>Danes</span><span>${money0(t.assets)}</span><span>${money0(t.debts)}</span><b>${money0(t.net)}</b></div>
         ${horizon.map(h => `<div class="h-row"><span>Čez ${h.n} ${h.n === 1 ? 'leto' : h.n === 2 ? 'leti' : h.n < 5 ? 'leta' : 'let'}</span><span>${money0(h.assets)}</span><span>${money0(h.debts)}</span><b>${money0(h.net)}</b></div>`).join('')}
       </div>
-      <p class="muted small">Upošteva amortizacijo stvari in odplačevanje dolgov. Ročno vpisane vrednosti ostanejo enake – posodobi jih, ko se spremenijo.${hasInvest ? ' Naložbe rastejo po predpostavljenem donosu iz kartice Vlaganje, kar ni zagotovilo. Delnice ostanejo pri trenutni vrednosti.' : ''}</p>
+      <details class="info"><summary>Kako je izračunano</summary><p>Upošteva amortizacijo stvari in odplačevanje dolgov. Ročno vpisane vrednosti ostanejo enake – posodobi jih, ko se spremenijo.${hasInvest ? ' Naložbe rastejo po predpostavljenem donosu iz kartice Vlaganje, kar ni zagotovilo. Delnice ostanejo pri trenutni vrednosti.' : ''}</p></details>
     </section>` : ''}`;
 
   renderSimCard(view.querySelector('#simCard'));

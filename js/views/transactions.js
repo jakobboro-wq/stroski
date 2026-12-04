@@ -1,4 +1,5 @@
-import { state, category, kindOf, inCategory, categoryLabel, BASE_CURRENCY } from '../store.js';
+import { state, category, kindOf, topOf, inCategory, categoryLabel, BASE_CURRENCY } from '../store.js';
+import { categoryColor } from '../theme.js';
 import { categoryOptions } from '../category-ui.js';
 import { normalize } from '../categorize.js';
 import { monthOf } from '../stats.js';
@@ -13,7 +14,7 @@ export function renderTransactions(view, params) {
   let limit = PAGE;
 
   view.innerHTML = `
-    <header class="page-head spread"><h1>Transakcije</h1><a class="btn" href="#/uvoz">${icons.upload} Uvozi izpisek</a></header>
+    <header class="page-head"><h1>Transakcije</h1><span class="head-btns"><a class="round-btn big" href="#/uvoz" title="Uvozi izpisek" aria-label="Uvozi izpisek">${icons.upload}</a></span></header>
     <div class="filters">
       <input type="search" id="fq" placeholder="Išči po opisu, kategoriji …" value="${esc(filters.q)}" aria-label="Iskanje">
       <select id="fm" aria-label="Mesec">
@@ -66,7 +67,7 @@ export function renderTransactions(view, params) {
       const kind = c.kind;
       html += `
         <button class="tx-row" data-id="${esc(t.id)}">
-          <span class="emoji-badge">${esc(c.emoji)}</span>
+          <span class="emoji-badge tinted" style="--c:${categoryColor(topOf(c.id))}">${esc(c.emoji)}</span>
           <span class="tx-main">
             <span class="tx-desc">${esc(t.description || c.name)}</span>
             <span class="tx-meta">${t.seriesId ? '🔁 ' : ''}${esc(categoryLabel(c.id))}${t.account ? ` · ${esc(t.account)}` : ''}</span>

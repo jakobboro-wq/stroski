@@ -186,7 +186,7 @@ export function renderDeals(view) {
         <label class="btn${hoferExpired ? ' primary' : ''}">2. Uvozi PDF<input type="file" accept="application/pdf,.pdf" id="hoferFile" hidden></label>
       </div>
     </section>
-    <p class="muted small">Cene so z javnih strani trgovin in iz uvoženega Hoferjevega letaka; v posamezni prodajalni se lahko razlikujejo. Mercatorjeve cene so iz spletne trgovine Mercator Online. Spar ni vključen. Skupine so določene samodejno iz imena in kategorije trgovine, zato se lahko kak izdelek znajde v napačni.</p>`;
+    <details class="info"><summary>Kako deluje</summary><p>Cene so z javnih strani trgovin in iz uvoženega Hoferjevega letaka; v posamezni prodajalni se lahko razlikujejo. Mercatorjeve cene so iz spletne trgovine Mercator Online. Spar ni vključen. Skupine so določene samodejno iz imena in kategorije trgovine, zato se lahko kak izdelek znajde v napačni.</p></details>`;
 
   // V pogledu »Hrana« so v »Ostalo« živila brez jasne skupine.
   const groupName = id => (id === 'drugo' && ui.mode === 'food' ? 'Ostala hrana' : GROUP[id]?.name ?? '');

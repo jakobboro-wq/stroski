@@ -44,6 +44,7 @@ function render() {
   const navName = { zaloga: 'nakupi', akcije: 'nakupi', seznam: 'nakupi', izdelki: 'nakupi', cene: 'nakupi', rtc: 'nakupi', statistika: 'pregled' }[name] ?? name;
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.route === navName));
   document.getElementById('gearBtn')?.classList.toggle('active', name === 'nastavitve');
+  document.body.dataset.route = name; // npr. Pregled ima preliv za gumbi zgoraj desno
   hideTip();
   routes[name](view, new URLSearchParams(query));
   if (name !== lastRoute) {
@@ -63,6 +64,7 @@ const checkRecurring = () => {
 };
 
 document.getElementById('addBtn').addEventListener('click', () => openTxDialog());
+document.getElementById('quickAdd')?.addEventListener('click', () => openTxDialog());
 window.addEventListener('hashchange', render);
 document.addEventListener('data-changed', () => { render(); checkRecurring(); });
 document.addEventListener('visibilitychange', () => {

@@ -1,78 +1,96 @@
 :root {
   color-scheme: light;
-  /* Barve iz DESIGN-revolut.md (svetli način = »canvas-light« pasovi) */
-  --bg: #f4f4f4;              /* surface-soft */
-  --surface: #ffffff;         /* surface-card */
-  --surface-2: #f4f4f4;       /* surface-soft: pilule, mehki gumbi */
-  --ink: #191c1f;             /* ink */
-  --ink-2: #3a3d40;           /* charcoal */
-  --muted: #505a63;           /* mute */
-  --faint: #c9c9cd;           /* faint: pritisnjen gumb */
-  --line: #e2e2e7;            /* hairline-light */
-  --axis: #c9c9cd;
-  --border: #e2e2e7;          /* hairline-light: rob kartic */
-  --accent: #494fdf;          /* primary */
-  --accent-soft: #c9cbf7;
-  --accent-ink: #376cd5;      /* link */
-  --link-weight: inherit;
-  --series-2: #ec7e00;        /* accent-warning */
+  /* Videz po Revolutovi aplikaciji (posnetki App Store / Google Play) in DESIGN-revolut.md */
+  --bg: #f2f3f5;
+  --surface: #ffffff;
+  --surface-2: #eef0f3;       /* polja, pilule, okrogli gumbi v kartici */
+  --round: #ffffff;           /* okrogli gumbi na ozadju */
+  --seg-on: #ffffff;          /* izbran del segmentnega izbirnika */
+  --seg-track: #e3e5e9;
+  --ink: #191c1f;
+  --ink-2: #3a3d40;
+  --muted: #6a737c;
+  --faint: #c9c9cd;
+  --line: #ececf0;
+  --axis: #d5d6db;
+  --border: transparent;
+  --accent: #494fdf;
+  --accent-soft: #d5d7fb;
+  --accent-ink: #376cd5;
+  --link-weight: 600;
+  --series-2: #ec7e00;
   --on-accent: #fff;
-  --cta: #000000;             /* button-dark */
+  --cta: #191c1f;
   --on-cta: #ffffff;
-  --good: #006400;            /* accent-green-text */
-  --bad: #e23b4a;             /* accent-danger */
+  --good: #008a5c;
+  --bad: #e23b4a;
   --shadow: none;
-  --radius: 20px;             /* rounded.lg */
+  --radius: 20px;
+  --nav-bg: rgba(242, 243, 245, 0.86);
+  --hero: linear-gradient(180deg, #3a40d6 0%, #4f55f1 55%, #6a70f7 100%);
+  --hero-radius: 0 0 28px 28px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    /* Temni način = »canvas-dark« pasovi: samo dve temni stopnji */
-    --bg: #000000;              /* canvas-dark */
-    --surface: #16181a;         /* surface-elevated */
-    --surface-2: #000000;
-    --ink: #ffffff;             /* on-dark */
-    --ink-2: rgba(255, 255, 255, 0.72); /* on-dark-mute */
-    --muted: #8d969e;           /* stone */
+    --bg: #000000;
+    --surface: #17181a;
+    --surface-2: #26282b;
+    --round: #26282b;
+    --seg-on: #4a4c51;
+  --seg-track: #17181a;
+    --seg-track: #17181a;
+    --ink: #ffffff;
+    --ink-2: #b9bdc2;
+    --muted: #8d969e;
     --faint: #c9c9cd;
-    --line: rgba(255, 255, 255, 0.12); /* hairline-dark */
-    --axis: rgba(255, 255, 255, 0.2);
-    --border: rgba(255, 255, 255, 0.12);
-    --accent: #4f55f1;          /* primary-bright */
-    --accent-soft: #2a2d80;
-    --accent-ink: #ffffff;      /* povezave v temnem: bele, krepke (link-emph) */
-    --link-weight: 700;
-    --series-2: #ec7e00;
-    --cta: #ffffff;             /* button-primary */
+    --line: rgba(255, 255, 255, 0.08);
+    --axis: rgba(255, 255, 255, 0.16);
+    --border: transparent;
+    --accent: #5b61f5;
+    --accent-soft: #2b2e74;
+    --accent-ink: #8f94ff;
+    --link-weight: 600;
+    --series-2: #ff9a2e;
+    --cta: #ffffff;
     --on-cta: #000000;
-    --good: #00a87e;            /* accent-teal */
-    --bad: #e23b4a;
+    --good: #2ad49b;
+    --bad: #ff5a68;
     --shadow: none;
+    --nav-bg: rgba(0, 0, 0, 0.82);
+    --hero: linear-gradient(180deg, #2d31b8 0%, #23268a 38%, #121447 68%, #000 100%);
+  --hero-radius: 0;
+    --hero-radius: 0;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  /* Temni način = »canvas-dark« pasovi: samo dve temni stopnji */
-  --bg: #000000;              /* canvas-dark */
-  --surface: #16181a;         /* surface-elevated */
-  --surface-2: #000000;
-  --ink: #ffffff;             /* on-dark */
-  --ink-2: rgba(255, 255, 255, 0.72); /* on-dark-mute */
-  --muted: #8d969e;           /* stone */
+  --bg: #000000;
+  --surface: #17181a;
+  --surface-2: #26282b;
+  --round: #26282b;
+  --seg-on: #4a4c51;
+  --seg-track: #17181a;
+  --ink: #ffffff;
+  --ink-2: #b9bdc2;
+  --muted: #8d969e;
   --faint: #c9c9cd;
-  --line: rgba(255, 255, 255, 0.12); /* hairline-dark */
-  --axis: rgba(255, 255, 255, 0.2);
-  --border: rgba(255, 255, 255, 0.12);
-  --accent: #4f55f1;          /* primary-bright */
-  --accent-soft: #2a2d80;
-  --accent-ink: #ffffff;      /* povezave v temnem: bele, krepke (link-emph) */
-  --link-weight: 700;
-  --series-2: #ec7e00;
-  --cta: #ffffff;             /* button-primary */
+  --line: rgba(255, 255, 255, 0.08);
+  --axis: rgba(255, 255, 255, 0.16);
+  --border: transparent;
+  --accent: #5b61f5;
+  --accent-soft: #2b2e74;
+  --accent-ink: #8f94ff;
+  --link-weight: 600;
+  --series-2: #ff9a2e;
+  --cta: #ffffff;
   --on-cta: #000000;
-  --good: #00a87e;            /* accent-teal */
-  --bad: #e23b4a;
+  --good: #2ad49b;
+  --bad: #ff5a68;
   --shadow: none;
+  --nav-bg: rgba(0, 0, 0, 0.82);
+  --hero: linear-gradient(180deg, #2d31b8 0%, #23268a 38%, #121447 68%, #000 100%);
+  --hero-radius: 0;
 }
 
 * { box-sizing: border-box; }
@@ -997,36 +1015,277 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .rtc-profit.good { color: var(--good); }
 .rtc-profit.bad { color: var(--bad); }
 
-/* ---------- Videz po DESIGN-revolut.md: črno/belo platno, pilule, brez senc, Inter ---------- */
-body { letter-spacing: 0.016em; }                       /* body-md: +0,24 px */
-h1 { font-size: 28px; font-weight: 500; line-height: 1.19; letter-spacing: -0.01em; }  /* heading, Inter kot nadomestek: −1 % */
-h2 { font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
+
+/* =====================================================================
+   Videz po Revolutovi aplikaciji: črno platno, kartice brez robov in senc,
+   okrogle ikone, pilule, velik znesek na prelivu, Inter.
+   ===================================================================== */
+body { letter-spacing: 0.01em; }
+h1 { font-size: 28px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 12px; }
+h3 { font-weight: 600; }
 a { font-weight: var(--link-weight); }
-.card, .tile, .tx-list { border-radius: var(--radius); box-shadow: none; }
-.btn { min-height: 44px; border-radius: 999px; font-weight: 600; }   /* rounded.full, button-md */
-.btn.small { min-height: 36px; font-size: 14px; }                   /* button-pill-sm */
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+
+/* Postavitev */
+main { padding: calc(14px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); }
+.page-head { min-height: 44px; margin-bottom: 14px; padding-right: 96px; }
+.page-head h1 { flex: 1; min-width: 0; }
+
+/* Kartice: brez robov in senc, globina samo z odtenkom */
+.card, .tile, .tx-list { border: 0; border-radius: var(--radius); box-shadow: none; background: var(--surface); }
+.card { padding: 16px; margin-bottom: 12px; }
+.card-head { margin-bottom: 10px; }
+.card-head h2 { margin: 0; }
+.hint { background: var(--surface); }
+
+/* Gumbi: pilule */
+.btn { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink); font-weight: 600; }
+.btn:hover { background: var(--surface-2); filter: brightness(1.08); }
+.btn.small { min-height: 36px; padding: 0 14px; font-size: 14px; }
 .btn.primary { background: var(--cta); color: var(--on-cta); }
-.btn.primary:hover { filter: none; }
-.btn.primary:active { background: var(--faint); color: #000; }      /* button-primary-pressed */
-input, select, textarea { border-radius: 12px; }                     /* rounded.md */
-input:not([type=checkbox]):not([type=radio]):not([type=range]), select { min-height: 48px; }
-.pill { font-size: 13px; padding: 4px 12px; }                        /* badge-tag */
-.emoji-badge { border-radius: 50%; }
-.fab { background: var(--accent); color: #fff; box-shadow: none; }
-.nav { background: var(--bg); }
-.nav a.active { color: var(--ink); }
+.btn.primary:hover { filter: none; opacity: 0.9; }
+.btn.primary:active { background: var(--faint); color: #000; }
+.btn.ghost { background: transparent; }
+.btn.danger { color: var(--bad); }
+.icon-btn { border-radius: 50%; color: var(--ink); }
+.icon-btn:hover { background: var(--surface-2); }
+
+/* Polja */
+input, select, textarea { min-height: 46px; padding: 10px 14px; border: 1px solid transparent; border-radius: 12px; background: var(--surface-2); color: var(--ink); }
+.card input, .card select, .card textarea { background: var(--surface-2); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+input[type=checkbox], input[type=radio] { min-height: 0; padding: 0; accent-color: var(--accent); }
+input[type=search] { padding-left: 42px; border-radius: 999px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238d969e' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px 50% / 18px; }
+.field { gap: 6px; font-size: 13px; color: var(--muted); }
+
+/* Ikone in značke */
+.emoji-badge { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); font-size: 19px; }
+.emoji-badge.tinted { background: color-mix(in srgb, var(--c) 22%, transparent); }
+.pill { font-size: 12.5px; padding: 4px 10px; color: var(--ink-2); background: var(--surface-2); }
+.pill.good { color: var(--good); }
+.pill.bad { color: var(--bad); }
+
+/* Vrstice seznamov (transakcije, kategorije, trgovci): brez črt, okrogla ikona, znesek desno */
+.cat-row, .merchants a, .tx-row { gap: 14px; padding: 9px 8px; margin: 0 -8px; border-radius: 14px; }
+.cat-row:hover, .merchants a:hover, .tx-row:hover { background: var(--surface-2); }
+.tx-desc { font-weight: 500; font-size: 15px; }
+.tx-meta { font-size: 13px; margin-top: 1px; }
+.tx-amt { font-size: 15px; font-weight: 600; }
+.see-all { display: block; width: 100%; margin-top: 6px; padding: 10px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; border-radius: 12px; }
+.see-all:hover { background: var(--surface-2); }
+
+/* Ploščice s številkami: dve v vrsti */
+.tiles, .tiles.four { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+.tile { padding: 14px 16px; }
+.tile-label { font-size: 13px; color: var(--muted); }
+.tile-value { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin-top: 4px; }
+
+/* Spodnji meni: prosojen, brez plavajočega gumba (dodajanje je zgoraj desno in v vrsti dejanj) */
+.nav { background: var(--nav-bg); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-top: 1px solid var(--line); padding-top: 8px; }
+.nav a { font-size: 11px; font-weight: 500; color: var(--muted); gap: 3px; }
+.nav a.active { color: var(--ink); font-weight: 600; }
+.fab { display: none; }
+
+/* Zgoraj desno: hitro dodajanje in nastavitve */
+.top-actions { position: fixed; z-index: 20; top: calc(12px + env(safe-area-inset-top)); right: 12px; display: flex; gap: 8px; }
+.top-actions .round, .gear { position: static; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--round); color: var(--ink); box-shadow: none; cursor: pointer; }
+.top-actions .round svg, .gear svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gear:hover, .gear.active, .top-actions .round:hover { color: var(--ink); filter: brightness(1.1); border: 0; }
+.shop-only .gear { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 20; }
+:is(body[data-route="pregled"], body[data-route="ure"], body[data-route="premozenje"]) :is(.top-actions .round, .gear) { background: rgba(20, 22, 30, 0.42); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
 @media (min-width: 900px) {
-  .fab { border-radius: 999px; }
-  .nav a { border-radius: 999px; }
-  .nav a:hover, .nav a.active { background: var(--surface); }
+  main { padding: 28px 40px 48px; }
+  .nav { background: var(--bg); border-top: 0; border-right: 1px solid var(--line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .nav a { font-size: 15px; border-radius: 999px; }
+  .nav a:hover { background: var(--surface); }
+  .nav a.active { background: var(--surface); color: var(--ink); }
+  .fab { display: flex; border-radius: 999px; background: var(--cta); color: var(--on-cta); box-shadow: none; }
+  .top-actions { top: 20px; right: 24px; }
+  .top-actions .round.quick { display: none; }
+  .card { padding: 20px; }
 }
-.subtabs { position: relative; gap: 6px; padding: 2px 0; background: none; overflow-x: auto; scrollbar-width: none; }
+
+/* Podzavihki: vrsta pilul, ki se na telefonu pomika vstran */
+.subtabs { position: relative; gap: 8px; padding: 2px 0; margin: 0 0 14px; background: none; border-radius: 0; overflow-x: auto; scrollbar-width: none; }
 .subtabs::-webkit-scrollbar { display: none; }
-.subtabs a, .subtabs a:not(.on) { flex: 0 0 auto; padding: 8px 16px; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; } /* sub-nav-pill */
-.subtabs a.on { background: var(--cta); color: var(--on-cta); box-shadow: none; }
-.seg-mini { border-radius: 999px; }
-.seg-mini button { border-radius: 999px; }
-.seg-mini button.on { background: var(--cta); color: var(--on-cta); box-shadow: none; }
-.sheet { border-radius: 24px; }
-@media (max-width: 640px) { .sheet { border-radius: 24px 24px 0 0; } }
-.hero-value, .rtc-profit, .cat-hero-price, .import-stats b { font-weight: 500; line-height: 1; letter-spacing: -0.01em; } /* display: Inter kot nadomestek */
+.subtabs a, .subtabs a:not(.on) { flex: 0 0 auto; padding: 9px 16px; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; box-shadow: none; }
+.subtabs a.on { background: var(--cta); color: var(--on-cta); }
+
+/* Segmentni izbirniki (1T 1M 6M 1L): sivo korito, svetlejši izbran del */
+.seg-mini, .seg { border-radius: 999px; background: var(--surface-2); padding: 3px; }
+.seg-mini button { border-radius: 999px; color: var(--ink-2); }
+.seg-mini button.on { background: var(--seg-on); color: var(--ink); box-shadow: none; }
+
+/* Liste in pogovorna okna */
+.sheet { border: 0; border-radius: 28px; background: var(--surface); color: var(--ink); }
+@media (max-width: 640px) {
+  .sheet { border-radius: 28px 28px 0 0; }
+  .sheet-head { position: relative; padding-top: 22px; }
+  .sheet-head::before { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--axis); }
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.ask { border: 0; border-radius: 24px; background: var(--surface); color: var(--ink); }
+.toast { border-radius: 999px; background: var(--cta); color: var(--on-cta); font-weight: 600; }
+
+/* ---------- Pregled: velik znesek na prelivu ---------- */
+.hero-band { position: relative; margin: calc(-14px - env(safe-area-inset-top)) -16px 0; padding: calc(64px + env(safe-area-inset-top)) 16px 30px; background: var(--hero); border-radius: var(--hero-radius); color: #fff; text-align: center; }
+.hero-band .month-switch { display: inline-flex; align-items: center; gap: 2px; margin: 16px 0 0; padding: 2px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); }
+.hero-band .month-switch a, .hero-band .month-switch span.ph { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #fff; }
+.hero-band .month-switch a:hover { background: rgba(255, 255, 255, 0.14); }
+.hero-band .month-switch svg { width: 18px; height: 18px; }
+.hero-band .month-switch b { padding: 0 6px; font-size: 14px; font-weight: 600; }
+.hero-band .hero-label { color: rgba(255, 255, 255, 0.78); font-size: 14px; }
+.big-money { font-size: 52px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin: 6px 0 10px; font-variant-numeric: tabular-nums; }
+.big-money small { font-size: 0.48em; font-weight: 700; letter-spacing: -0.01em; }
+.hero-band .deltas { justify-content: center; color: #fff; }
+.hero-band .delta.good, .hero-band .delta.bad, .hero-band .delta.flat { color: #fff; }
+.hero-band .delta { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); font-size: 12.5px; }
+.hero-band .hero-note { margin: 12px auto 0; max-width: 34ch; color: rgba(255, 255, 255, 0.8); font-size: 13px; }
+@media (min-width: 900px) {
+  .hero-band { margin: 0 0 4px; padding: 28px 20px 30px; border-radius: 28px; }
+}
+
+/* Vrsta okroglih dejanj (Dodaj, Račun, Uvozi, Več) */
+.actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 16px 0 18px; }
+.action { display: grid; justify-items: center; gap: 7px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 500; text-decoration: none; cursor: pointer; }
+.action i { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--round); color: var(--ink); font-style: normal; }
+.action i svg { width: 22px; height: 22px; }
+.action:hover i { filter: brightness(1.1); }
+
+/* Krog porabe po kategorijah */
+.donut { position: relative; width: 210px; max-width: 70vw; margin: 4px auto 14px; aspect-ratio: 1; }
+.donut svg { display: block; width: 100%; height: 100%; }
+.donut .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 2px; }
+.donut .center span { font-size: 13px; color: var(--muted); }
+.donut .center b { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+.donut .center b small { font-size: 0.6em; }
+.cat-bar i { background: var(--c, var(--accent)); }
+
+/* Grafi */
+.chart .bar { fill: var(--accent-soft); }
+.chart .bar.sel { fill: var(--accent); }
+
+/* Transakcije: dnevi kot naslovi, vrstice brez črt */
+.tx-list { padding: 4px 16px 10px; }
+.day { border-bottom: 0; padding: 16px 0 4px; margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.day:first-child { padding-top: 10px; }
+.summary { margin: 4px 2px 10px; color: var(--muted); }
+.filters { gap: 8px; margin-bottom: 6px; }
+.filters select { border-radius: 999px; background-color: var(--surface); }
+
+/* Velike številke drugod */
+.hero-value, .rtc-profit, .cat-hero-price, .import-stats b { font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; }
+.rtc-price { font-size: 17px; }
+
+/* Razlage zložene pod ⓘ, da so strani bolj kompaktne */
+details.info { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+details.info > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; color: var(--muted); font-weight: 500; }
+details.info > summary::-webkit-details-marker { display: none; }
+details.info > summary::before { content: "i"; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font: italic 700 11px/1 Georgia, serif; }
+details.info[open] > summary { margin-bottom: 6px; }
+details.info p { margin: 4px 0; }
+
+/* Lov na naročnine: ena vrstica na postavko, majhni okrogli gumbi */
+.sub-row { flex-wrap: nowrap; gap: 12px; padding: 9px 0; border-top: 0; }
+.sub-row .tx-main { flex: 1 1 auto; min-width: 0; }
+.sub-row .tx-meta { white-space: nowrap; }
+.sub-year { display: grid; justify-items: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sub-year small { font-size: 12px; color: var(--muted); }
+.sub-actions { margin-left: 0; gap: 6px; }
+.round-btn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.round-btn.primary { background: var(--cta); color: var(--on-cta); }
+.round-btn:hover { filter: brightness(1.1); }
+.link-btn { border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 0; }
+
+/* Glava strani: naslov levo, okrogli gumbi desno (prostor za + in ⚙ ostane prost) */
+.page-head { display: flex; align-items: center; gap: 8px; }
+.head-btns { display: flex; gap: 8px; flex: 0 0 auto; }
+.round-btn.big { width: 40px; height: 40px; background: var(--round); color: var(--ink); cursor: pointer; }
+.round-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.shop-only .page-head { padding-right: 52px; }
+.tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.hero-gap { height: 14px; }
+.hero-teal { --hero: linear-gradient(180deg, #0f8fa6 0%, #12a4bd 45%, #2bc0d6 100%); }
+.hero-green { --hero: linear-gradient(180deg, #087a5a 0%, #0c9a71 50%, #1fb98a 100%); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hero-teal { --hero: linear-gradient(180deg, #1aa6bd 0%, #0d5f70 40%, #062a33 70%, #000 100%); }
+  :root:not([data-theme="light"]) .hero-green { --hero: linear-gradient(180deg, #13a77a 0%, #0b5f47 40%, #05281e 70%, #000 100%); }
+}
+:root[data-theme="dark"] .hero-teal { --hero: linear-gradient(180deg, #1aa6bd 0%, #0d5f70 40%, #062a33 70%, #000 100%); }
+:root[data-theme="dark"] .hero-green { --hero: linear-gradient(180deg, #13a77a 0%, #0b5f47 40%, #05281e 70%, #000 100%); }
+
+/* Segmentni trak (kot 1T 1M 6M 1L): sivo korito, izbran del svetlejši */
+.segbar { display: flex; padding: 3px; margin: 0 0 12px; border-radius: 999px; background: var(--seg-track); }
+.segbar button { flex: 1; min-height: 36px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.segbar button.on { background: var(--seg-on); color: var(--ink); }
+:root:not([data-theme="dark"]) .segbar button.on { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+
+/* Filtri: izbran je bela (temni način) oz. črna pilula */
+.fchip { border: 0; background: var(--surface-2); color: var(--ink); font-weight: 500; padding: 7px 13px; }
+.card .fchip { background: var(--surface-2); }
+.fchip.on { border: 0; background: var(--cta); color: var(--on-cta); }
+.fchip.on span { color: inherit; opacity: 0.7; }
+
+/* Gumbi v glavah kartic so manjši */
+.card-head .btn { min-height: 34px; padding: 0 14px; font-size: 14px; }
+.card input[type=search] { background-color: var(--surface-2); }
+
+/* Hladilnik RTC: glava kot Revolutova kartica računa */
+.rtc-head { display: flex; align-items: center; gap: 12px; }
+.rtc-big { display: grid; justify-items: center; gap: 2px; margin: 14px 0 8px; text-align: center; }
+.rtc-big span { font-size: 13px; color: var(--muted); }
+.rtc-big .big-money { font-size: 44px; margin: 0; }
+.rtc-alert { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 4px; padding: 10px 10px 10px 14px; border-radius: 16px; background: color-mix(in srgb, var(--bad) 14%, transparent); font-size: 14px; }
+.rtc-alert .btn { flex: 0 0 auto; }
+.rtc-add { margin: 12px 0 6px; }
+.rtc-profit { font-size: 34px; }
+.rtc-acts { margin: 12px 0 4px; }
+.rtc-acts .action i { width: 46px; height: 46px; background: var(--surface-2); font-size: 19px; }
+.rtc-acts .action.on i { background: var(--cta); }
+.rtc-forms { display: block; }
+.rtc-forms form { display: grid; gap: 10px; padding: 12px; border: 0; border-radius: 16px; background: var(--bg); }
+.rtc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.rtc-fields input { min-height: 44px; padding: 8px 10px; }
+.rtc-fields input[type=date] { min-width: 0; }
+
+/* Povezave: krepke samo v besedilu, ne v vrsticah in gumbih */
+a { font-weight: inherit; }
+p a, .tx-meta a, details.info a { font-weight: var(--link-weight); }
+
+/* Izdelki: vrstice brez črt; skupina »Ni podatkov« (razred empty) ne sme dobiti sloga prazne strani */
+.pi-h.empty, .pi-row.empty { padding: 0; text-align: left; color: inherit; }
+.pi-h.empty { color: var(--muted); }
+.pi-row, .pi-row.empty { padding: 10px 8px; margin: 0 -8px; border-top: 0; border-radius: 14px; }
+.pi-h { margin: 14px 0 2px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pi-h:first-of-type { border-top: 0; padding-top: 0; }
+/* Gumbi zgoraj desno v isti višini kot glava strani */
+.top-actions, .shop-only .gear { top: calc(16px + env(safe-area-inset-top)); }
+@media (min-width: 900px) { .top-actions { top: 30px; } }
+
+/* Okno za strošek: en velik znesek na sredini, kot v heroju */
+.amount-field { margin: 6px 0 14px; }
+.amount-field input { border-bottom: 0; font-size: 52px; font-weight: 700; letter-spacing: -0.03em; min-height: 0; padding: 0; }
+.amount-field input::placeholder { color: var(--faint); }
+.amount-field span { font-size: 30px; font-weight: 700; color: var(--ink); }
+@supports (field-sizing: content) {
+  .amount-field input { field-sizing: content; width: auto; min-width: 2.2ch; max-width: 75%; text-align: right; }
+}
+.cat-grid { gap: 8px; }
+
+/* Izbrana kategorija v oknu za strošek: bela/črna ploščica */
+.chip span { border: 0; border-radius: 14px; }
+.chip input:checked + span { background: var(--cta); color: var(--on-cta); }
+
+/* Nastavitve → Kategorije: vrstice kot seznam, ime se ureja z dotikom */
+.cat-edit-list { gap: 2px; }
+.cat-edit { gap: 12px; padding: 4px 0; }
+.emoji-in { flex: 0 0 40px; width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; font-size: 19px; background: var(--surface-2); }
+.cat-edit .name-in { min-height: 40px; padding: 6px 10px; margin-left: -10px; background: transparent; font-weight: 500; }
+.cat-edit .name-in:hover { background: var(--surface-2); }
+.cat-edit .name-in:focus { background: var(--surface-2); }
+.cat-edit.sub { padding-left: 30px; }
+.cat-edit .icon-btn.del { color: var(--muted); }
+.cat-group { border-bottom: 0; padding-bottom: 8px; }

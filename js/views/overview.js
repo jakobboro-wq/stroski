@@ -7,10 +7,29 @@ import { workMonthNet } from './work.js';
 import { subscriptionsCard, bindSubscriptions } from './subscriptions.js';
 
 const dayShort = iso => { const [, m, d] = iso.split('-'); return `${+d}. ${+m}.`; };
-import { columnChart } from '../charts.js';
-import { overviewTabs } from './statistics.js';
+import { columnChart, donutSvg } from '../charts.js';
+import { moneySplit, categoryColor } from '../theme.js';
+import { scanReceipt } from './receipt.js';
 import { loadDemo } from '../demo.js';
-import { esc, money, money0, signedMoney, monthLabel, currentMonth, todayISO, plural, TX_FORMS, showTip, hideTip, icons, toast } from '../ui.js';
+import { esc, money, money0, signedMoney, monthLabel, dayLabel, currentMonth, todayISO, plural, TX_FORMS, showTip, hideTip, icons, toast } from '../ui.js';
+
+/** Velik znesek: cela števila velika, centi in valuta manjši (»382« + »,67 €«). */
+/** »Danes«, »Včeraj« ali »3. dec.«. */
+function shortDay(iso) {
+  const today = todayISO();
+  const y = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
+  if (iso === today) return 'Danes';
+  if (iso === y) return 'Včeraj';
+  return new Date(`${iso}T12:00:00`).toLocaleDateString('sl-SI', { day: 'numeric', month: 'short' });
+}
+const bigMoney = v => { const { main, rest } = moneySplit(v); return `${esc(main)}<small>${esc(rest)}</small>`; };
+const I = {
+  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>',
+  list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+};
 
 /** "▲ 12 % več kot prejšnji mesec". Za porabo je več slabo, za prihodke dobro. */
 function delta(value, ref, label, upIsGood = false) {
@@ -133,6 +152,8 @@ export function renderOverview(view, params) {
   }
   const topMerchants = [...merchants.values()].sort((a, b) => b.sum - a.sum).slice(0, 5);
   const uncategorized = monthTx.filter(t => t.categoryId === 'other').length;
+  const recent = state.transactions.filter(t => t.date.startsWith(month))
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? 0) - (a.createdAt ?? 0)).slice(0, 4);
 
   // Graf: do 12 mesecev, vsaj 6
   let start = addMonths(month, -11);
@@ -146,32 +167,94 @@ export function renderOverview(view, params) {
   const balance = income - spend;
   const workNet = workMonthNet(month);
 
-  view.innerHTML = `
-    <header class="page-head month-head">
-      <a class="icon-btn" href="#/pregled?m=${addMonths(month, -1)}" aria-label="Prejšnji mesec">${icons.chevronLeft}</a>
-      <h1>${esc(monthLabel(month))}</h1>
-      ${month < now ? `<a class="icon-btn" href="#/pregled?m=${addMonths(month, 1)}" aria-label="Naslednji mesec">${icons.chevronRight}</a>` : '<span class="icon-btn disabled"></span>'}
-    </header>
-    ${overviewTabs('pregled')}
+  const txRow = t => {
+    const c = category(t.categoryId);
+    return `
+      <button class="tx-row" data-tx="${esc(t.id)}">
+        <span class="emoji-badge tinted" style="--c:${categoryColor(topOf(c.id))}">${esc(c.emoji)}</span>
+        <span class="tx-main"><span class="tx-desc">${esc(t.description || c.name)}</span><span class="tx-meta">${esc(shortDay(t.date))} · ${esc(c.name)}</span></span>
+        <span class="tx-amt ${c.kind}${t.amount > 0 && c.kind !== 'transfer' ? ' positive' : ''}">${signedMoney(t.amount, t.currency)}</span>
+      </button>`;
+  };
 
-    <section class="card hero">
+  view.innerHTML = `
+    <section class="hero-band">
       <div class="hero-label">Porabljeno ${isCurrent ? 'ta mesec' : `v mesecu ${esc(monthLabel(month, 'long').toLowerCase())}`}</div>
-      <div class="hero-value">${money(spend)}</div>
+      <div class="big-money">${bigMoney(spend)}</div>
       <div class="deltas">
         ${delta(spend, prevSpend, 'prejšnji mesec')}
-        ${delta(spend, avgSpend, 'povprečje zadnjih mesecev')}
+        ${delta(spend, avgSpend, 'povprečje')}
       </div>
-      ${projection ? `<p class="muted small">Napoved do konca meseca: približno <b>${money0(projection)}</b>${upcomingFixed > 0 ? ` (od tega še ${money0(upcomingFixed)} ponavljajočih stroškov)` : ''}.</p>` : ''}
+      ${projection ? `<p class="hero-note">Napoved do konca meseca ~${money0(projection)}${upcomingFixed > 0 ? `, od tega še ${money0(upcomingFixed)} ponavljajočih` : ''}</p>` : ''}
+      <nav class="month-switch" aria-label="Mesec">
+        <a href="#/pregled?m=${addMonths(month, -1)}" aria-label="Prejšnji mesec">${icons.chevronLeft}</a>
+        <b>${esc(monthLabel(month))}</b>
+        ${month < now ? `<a href="#/pregled?m=${addMonths(month, 1)}" aria-label="Naslednji mesec">${icons.chevronRight}</a>` : '<span class="ph"></span>'}
+      </nav>
     </section>
 
-    <div class="tiles${workNet ? ' four' : ''}">
-      <div class="tile"><div class="tile-label">Prihodki</div><div class="tile-value">${money(income)}</div></div>
-      <div class="tile"><div class="tile-label">Bilanca</div><div class="tile-value ${balance >= 0 ? 'good' : 'bad'}">${signedMoney(balance)}</div></div>
-      <div class="tile"><div class="tile-label">Povprečno na dan</div><div class="tile-value">${money(spend / daysCounted)}</div></div>
-      ${workNet ? `<a class="tile tile-link" href="#/ure?m=${month}"><div class="tile-label">Zaslužek iz ur (neto)</div><div class="tile-value good">${money(workNet)}</div></a>` : ''}
+    <div class="actions">
+      <button class="action" id="actAdd"><i>${I.plus}</i>Dodaj</button>
+      <label class="action"><i>${I.camera}</i>Račun<input type="file" accept="image/*" capture="environment" id="actScan" hidden></label>
+      <a class="action" href="#/uvoz"><i>${I.upload}</i>Uvozi</a>
+      <a class="action" href="#/statistika"><i>${I.chart}</i>Statistika</a>
     </div>
 
     ${uncategorized ? `<a class="card hint" href="#/transakcije?m=${month}&c=other">📦 ${plural(uncategorized, TX_FORMS)} v kategoriji »Ostalo« · <b>razvrsti</b> in aplikacija si bo zapomnila →</a>` : ''}
+
+    <div class="tiles four">
+      <div class="tile"><div class="tile-label">Prihodki</div><div class="tile-value">${money(income)}</div></div>
+      <div class="tile"><div class="tile-label">Bilanca</div><div class="tile-value ${balance >= 0 ? 'good' : 'bad'}">${signedMoney(balance)}</div></div>
+      <div class="tile"><div class="tile-label">Povprečno na dan</div><div class="tile-value">${money(spend / daysCounted)}</div></div>
+      ${workNet ? `<a class="tile tile-link" href="#/ure?m=${month}"><div class="tile-label">Zaslužek iz ur</div><div class="tile-value good">${money(workNet)}</div></a>` : `<div class="tile"><div class="tile-label">Ponavljajoči</div><div class="tile-value">${money(fixedPerMonth)}</div></div>`}
+    </div>
+
+    ${recent.length ? `<section class="card">
+      <div class="card-head"><h2>Zadnje transakcije</h2></div>
+      <div class="series-list">${recent.map(txRow).join('')}</div>
+      <a class="see-all" href="#/transakcije?m=${month}">Prikaži vse</a>
+    </section>` : ''}
+
+    <div class="two-col">
+      <section class="card">
+        <div class="card-head">
+          <h2>Po kategorijah</h2>
+          ${hasAvg ? '<div class="legend"><span><i class="key-tick"></i>povprečje</span></div>' : ''}
+        </div>
+        ${catRows.length ? `<div class="donut">${donutSvg(catRows.map(r => ({ value: r.v, color: categoryColor(r.c.id), label: `${r.c.name}: ${money(r.v)}` })), { ariaLabel: 'Poraba po kategorijah' })}
+          <div class="center"><span>Porabljeno</span><b>${bigMoney(spend)}</b><span>${esc(monthLabel(month, 'long'))}</span></div></div>` : ''}
+        ${catRows.length ? `<div class="cat-list">${catRows.map((r, i) => {
+          const share = spend > 0 ? r.v / spend : 0;
+          let note = '';
+          if (r.avg != null && r.avg > 0) {
+            const d = (r.v - r.avg) / r.avg;
+            // Majhne razlike (pod 10 % ali pod 10 €) niso vredne opozorila.
+            if (Math.abs(d) >= 0.1 && Math.abs(r.v - r.avg) >= 10) note = ` · <span class="delta ${d > 0 ? 'bad' : 'good'}">${d > 0 ? '▲' : '▼'} ${Math.round(Math.abs(d) * 100)} % ${d > 0 ? 'nad' : 'pod'} povprečjem</span>`;
+          } else if (r.avg === 0) note = ' · <span class="muted">novo ta mesec</span>';
+          const href = c => `#/transakcije?m=${month}&c=${encodeURIComponent(c.id)}`;
+          return `
+            <div class="cat-row" data-i="${i}" data-href="${href(r.c)}" style="--c:${categoryColor(r.c.id)}">
+              <span class="emoji-badge tinted">${esc(r.c.emoji)}</span>
+              <span class="cat-main">
+                <a class="cat-top" href="${href(r.c)}"><span class="cat-name">${esc(r.c.name)}</span><span class="cat-amt">${money(r.v)}</span></a>
+                <span class="cat-bar"><i style="width:${(r.v / catMax) * 100}%"></i>${r.avg ? `<b style="left:${(r.avg / catMax) * 100}%"></b>` : ''}</span>
+                <span class="cat-sub">${Math.round(share * 100)} % porabe${note}</span>
+                ${r.subs.length ? `<span class="sub-pills">${r.subs.map(s => `<a href="${href(s.c)}">${esc(s.isTop ? '—' : s.c.emoji)} ${esc(s.isTop ? 'brez podkategorije' : s.c.name)} <b>${money0(s.v)}</b></a>`).join('')}</span>` : ''}
+              </span>
+            </div>`;
+        }).join('')}</div>` : '<p class="muted">Ta mesec še ni stroškov.</p>'}
+      </section>
+
+      <section class="card">
+        <h2>Kje največ porabiš</h2>
+        ${topMerchants.length ? `<ol class="merchants">${topMerchants.map(m => `
+          <li><a href="#/transakcije?m=${month}&q=${encodeURIComponent(m.name)}">
+            <span class="emoji-badge">${esc(m.c.emoji)}</span>
+            <span class="tx-main"><span class="tx-desc">${esc(m.name)}</span><span class="tx-meta">${m.count}× · ${esc(m.c.name)}</span></span>
+            <span class="tx-amt">${money(m.sum)}</span>
+          </a></li>`).join('')}</ol>` : '<p class="muted">Ni podatkov.</p>'}
+      </section>
+    </div>
 
     <section class="card">
       <h2>Poraba po mesecih</h2>
@@ -218,45 +301,6 @@ export function renderOverview(view, params) {
       </section>
     </div>` : ''}
 
-    <div class="two-col">
-      <section class="card">
-        <div class="card-head">
-          <h2>Po kategorijah</h2>
-          ${hasAvg ? '<div class="legend"><span><i class="key-bar"></i>ta mesec</span><span><i class="key-tick"></i>povprečje</span></div>' : ''}
-        </div>
-        ${catRows.length ? `<div class="cat-list">${catRows.map((r, i) => {
-          const share = spend > 0 ? r.v / spend : 0;
-          let note = '';
-          if (r.avg != null && r.avg > 0) {
-            const d = (r.v - r.avg) / r.avg;
-            // Majhne razlike (pod 10 % ali pod 10 €) niso vredne opozorila.
-            if (Math.abs(d) >= 0.1 && Math.abs(r.v - r.avg) >= 10) note = ` · <span class="delta ${d > 0 ? 'bad' : 'good'}">${d > 0 ? '▲' : '▼'} ${Math.round(Math.abs(d) * 100)} % ${d > 0 ? 'nad' : 'pod'} povprečjem</span>`;
-          } else if (r.avg === 0) note = ' · <span class="muted">novo ta mesec</span>';
-          const href = c => `#/transakcije?m=${month}&c=${encodeURIComponent(c.id)}`;
-          return `
-            <div class="cat-row" data-i="${i}" data-href="${href(r.c)}">
-              <span class="emoji-badge">${esc(r.c.emoji)}</span>
-              <span class="cat-main">
-                <a class="cat-top" href="${href(r.c)}"><span class="cat-name">${esc(r.c.name)}</span><span class="cat-amt">${money(r.v)}</span></a>
-                <span class="cat-bar"><i style="width:${(r.v / catMax) * 100}%"></i>${r.avg ? `<b style="left:${(r.avg / catMax) * 100}%"></b>` : ''}</span>
-                <span class="cat-sub">${Math.round(share * 100)} % porabe${note}</span>
-                ${r.subs.length ? `<span class="sub-pills">${r.subs.map(s => `<a href="${href(s.c)}">${esc(s.isTop ? '—' : s.c.emoji)} ${esc(s.isTop ? 'brez podkategorije' : s.c.name)} <b>${money0(s.v)}</b></a>`).join('')}</span>` : ''}
-              </span>
-            </div>`;
-        }).join('')}</div>` : '<p class="muted">Ta mesec še ni stroškov.</p>'}
-      </section>
-
-      <section class="card">
-        <h2>Kje največ porabiš</h2>
-        ${topMerchants.length ? `<ol class="merchants">${topMerchants.map(m => `
-          <li><a href="#/transakcije?m=${month}&q=${encodeURIComponent(m.name)}">
-            <span class="emoji-badge">${esc(m.c.emoji)}</span>
-            <span class="tx-main"><span class="tx-desc">${esc(m.name)}</span><span class="tx-meta">${m.count}× · ${esc(m.c.name)}</span></span>
-            <span class="tx-amt">${money(m.sum)}</span>
-          </a></li>`).join('')}</ol>` : '<p class="muted">Ni podatkov.</p>'}
-      </section>
-    </div>
-
     ${idx.otherCurrency ? `<p class="muted small">${plural(idx.otherCurrency, TX_FORMS)} v tujih valutah ni vštetih v seštevke.</p>` : ''}`;
 
   columnChart(view.querySelector('#monthChart'), chartData, {
@@ -267,6 +311,9 @@ export function renderOverview(view, params) {
   });
 
   bindSubscriptions(view);
+  view.querySelector('#actAdd').addEventListener('click', () => openTxDialog());
+  view.querySelector('#actScan').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) scanReceipt(f); });
+  view.querySelectorAll('[data-tx]').forEach(b => b.addEventListener('click', () => openTxDialog(state.transactions.find(t => t.id === b.dataset.tx))));
 
   // Klik na ponavljajoči strošek odpre njegovo zadnjo transakcijo (sprememba zneska velja za naprej).
   view.querySelectorAll('[data-series]').forEach(btn => btn.addEventListener('click', () => {

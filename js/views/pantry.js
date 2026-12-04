@@ -112,7 +112,7 @@ export function renderPantry(view) {
       <section class="card">
         <h2>Kako deluje</h2>
         <p>Slikaj račun iz trgovine. Iz postavk ugotovim, kaj kupuješ in kako hitro porabiš, napovem, kdaj ti bo kaj zmanjkalo, in povem, ali je pametno kupiti zdaj (akcija) ali počakati.</p>
-        <p class="muted small">Napoved dobi izdelek po drugem nakupu; po tretjem je zanesljivejša. Če se zmoti, klikni »Porabil« ali »Še imam«.</p>
+        <details class="info"><summary>Podrobneje</summary><p>Napoved dobi izdelek po drugem nakupu; po tretjem je zanesljivejša. Če se zmoti, klikni »Porabil« ali »Še imam«.</p></details>
       </section>` : `
     <div class="tiles four">
       <div class="tile"><div class="tile-label">Prihranek ta mesec</div><div class="tile-value good">${esc(money(save.total))}</div></div>
@@ -168,7 +168,7 @@ export function renderPantry(view) {
       <div class="card-head"><h2>Največji prihranki ta mesec</h2></div>
       ${save.best.map(b => `<div class="pt-group"><span>${esc(prettyName(b.name))} <span class="muted small">${esc(fmtDay(b.date))}, ${esc(b.store)}</span></span><span class="muted small">${esc(money(b.paid))} namesto ${esc(money(b.usual))}</span><b class="good">−${esc(money(b.saved))}</b></div>`).join('')}
     </section>` : ''}
-    <p class="muted small">Napoved temelji na razmikih med tvojimi nakupi (mediana, deljena s kupljeno količino). Izdelke loči po imenu na računu, zato je isti izdelek iz dveh trgovin lahko dvakrat. ${stats?.since ? `Zgodovina cen se zbira od ${esc(fmtDay(stats.since))} (${stats.days} ${stats.days === 1 ? 'dan' : 'dni'}); cikli akcij se pokažejo, ko je izdelek v akciji vsaj dvakrat.` : ''}</p>`}`;
+    <details class="info"><summary>Kako deluje</summary><p>Napoved temelji na razmikih med tvojimi nakupi (mediana, deljena s kupljeno količino). Izdelke loči po imenu na računu, zato je isti izdelek iz dveh trgovin lahko dvakrat. ${stats?.since ? `Zgodovina cen se zbira od ${esc(fmtDay(stats.since))} (${stats.days} ${stats.days === 1 ? 'dan' : 'dni'}); cikli akcij se pokažejo, ko je izdelek v akciji vsaj dvakrat.` : ''}</p></details>`}`;
 
   bindShopHeader(view);
   view.querySelectorAll('[data-food]').forEach(b => b.addEventListener('click', () => {

@@ -6,6 +6,9 @@ import { readXlsxSheets, isXlsx } from '../xlsx.js';
 import { addMonths } from '../stats.js';
 import * as cloud from '../cloud.js';
 import { esc, money, monthLabel, currentMonth, todayISO, ask, toast, download, icons } from '../ui.js';
+import { moneySplit } from '../theme.js';
+
+const bigMoney = v => { const { main, rest } = moneySplit(v); return `${esc(main)}<small>${esc(rest)}</small>`; };
 
 const num = (v, d = 2) => v.toLocaleString('sl-SI', { maximumFractionDigits: d });
 const hoursLabel = h => `${num(h)} h`;
@@ -45,19 +48,20 @@ export function renderWork(view, params) {
   const signedIn = Boolean(cloud.currentUser());
 
   view.innerHTML = `
-    <header class="page-head month-head">
-      <a class="icon-btn" href="#/ure?m=${addMonths(month, -1)}" aria-label="Prejšnji mesec">${icons.chevronLeft}</a>
-      <h1>Ure · ${esc(monthLabel(month))}</h1>
-      ${month < now ? `<a class="icon-btn" href="#/ure?m=${addMonths(month, 1)}" aria-label="Naslednji mesec">${icons.chevronRight}</a>` : '<span class="icon-btn disabled"></span>'}
-    </header>
+    <section class="hero-band hero-green">
+      <div class="hero-label">Ure · neto izplačilo</div>
+      <div class="big-money">${bigMoney(totals.net)}</div>
+      <div class="deltas"><span class="delta">${hoursLabel(totals.hours)}</span><span class="delta">bruto ${money(totals.gross)}</span></div>
+      <nav class="month-switch" aria-label="Mesec">
+        <a href="#/ure?m=${addMonths(month, -1)}" aria-label="Prejšnji mesec">${icons.chevronLeft}</a>
+        <b>${esc(monthLabel(month))}</b>
+        ${month < now ? `<a href="#/ure?m=${addMonths(month, 1)}" aria-label="Naslednji mesec">${icons.chevronRight}</a>` : '<span class="ph"></span>'}
+      </nav>
+    </section>
+    <div class="hero-gap"></div>
 
     ${status ? `<section class="card">${status}</section>` : ''}
 
-    <div class="tiles">
-      <div class="tile"><div class="tile-label">Ure v mesecu</div><div class="tile-value">${hoursLabel(totals.hours)}</div></div>
-      <div class="tile"><div class="tile-label">Neto izplačilo</div><div class="tile-value">${money(totals.net)}</div></div>
-      <div class="tile"><div class="tile-label">Bruto</div><div class="tile-value">${money(totals.gross)}</div></div>
-    </div>
     ${totals.open ? `<p class="hint-line">⚠ ${totals.open} ${totals.open === 1 ? 'vnos nima' : 'vnosi nimajo'} prihoda ali odhoda – dopolni ${totals.open === 1 ? 'ga' : 'jih'}, da se štejejo.</p>` : ''}
 
     ${split.length ? `<div class="card hint merge-hint"><span>☕ ${split.length === 1 ? '1 dan je razdeljen' : `${split.length} ${split.length === 2 ? 'dneva sta razdeljena' : split.length < 5 ? 'dnevi so razdeljeni' : 'dni je razdeljenih'}`} s kratkim izhodom (do ${gapLabel(pay.mergeGap)}). Ker je odmor plačan, se ta čas lahko šteje zraven.</span><button class="btn primary" id="mergeDays">Združi</button></div>` : ''}

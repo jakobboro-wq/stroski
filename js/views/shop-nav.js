@@ -22,9 +22,9 @@ export function lastShopTab() {
 export function shopHeader(active) {
   try { localStorage.setItem(LAST_KEY, active); } catch { /* ni nujno */ }
   return `
-    <header class="page-head spread"><h1>Nakupi</h1>
-      <span class="scan-btns"><label class="btn primary">📷 Slikaj račun<input type="file" accept="image/*" capture="environment" class="shop-scan" hidden></label>
-      <label class="btn">📄 PDF<input type="file" accept="application/pdf,.pdf" class="shop-scan" aria-label="Uvozi račun v PDF" hidden></label></span>
+    <header class="page-head"><h1>Nakupi</h1>
+      <span class="head-btns"><label class="round-btn big" title="Slikaj račun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><input type="file" accept="image/*" capture="environment" class="shop-scan" aria-label="Slikaj račun" hidden></label>
+      <label class="round-btn big" title="Uvozi račun v PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg><input type="file" accept="application/pdf,.pdf" class="shop-scan" aria-label="Uvozi račun v PDF" hidden></label></span>
     </header>
     <nav class="subtabs" aria-label="Nakupi">
       ${tabs().map(t => `<a href="#/${t.route}"${t.route === active ? ' class="on" aria-current="page"' : ''}>${t.icon} ${t.label}</a>`).join('')}

@@ -16,7 +16,7 @@ function candidates() {
 }
 
 function rowHtml(c) {
-  const meta = [`${EVERY[c.every].short}`, `${c.count}×`, `zadnjič ${dayShort(c.lastDate)}`, !c.sure && 'še ni zanesljivo'].filter(Boolean).join(' · ');
+  const meta = [`${money(Math.abs(c.amount))} ${EVERY[c.every].short}`, `${c.count}×`, `zadnjič ${dayShort(c.lastDate)}`, !c.sure && 'še ni zanesljivo'].filter(Boolean).join(' · ');
   return `
     <div class="sub-row">
       <span class="emoji-badge">${esc(category(c.categoryId).emoji)}</span>
@@ -25,10 +25,10 @@ function rowHtml(c) {
         <span class="tx-meta">${esc(meta)}</span>
         ${c.priceUp ? `<span class="tx-meta"><span class="delta bad">▲ podražitev: ${money(c.priceUp.from)} → ${money(c.priceUp.to)}</span></span>` : ''}
       </a>
-      <span class="fund-amt"><b>${money0(c.perYear)} na leto</b><small>${money(Math.abs(c.amount))} ${esc(EVERY[c.every].short)}</small></span>
+      <span class="sub-year"><b>${money0(c.perYear)}</b><small>na leto</small></span>
       <span class="sub-actions">
-        <button class="btn" data-sub-skip="${esc(c.id)}">Ni naročnina</button>
-        <button class="btn primary" data-sub-ok="${esc(c.id)}">Potrdi</button>
+        <button class="round-btn" data-sub-skip="${esc(c.id)}" aria-label="Ni naročnina" title="Ni naročnina">✕</button>
+        <button class="round-btn primary" data-sub-ok="${esc(c.id)}" aria-label="Potrdi naročnino" title="Potrdi">✓</button>
       </span>
     </div>`;
 }
@@ -56,7 +56,7 @@ export function subscriptionsCard() {
       </div>
       <p class="sub-summary">Našel sem ${plural(shown.length, FOUND_FORMS)}: skupaj približno <b>${money0(total)} na leto</b>.</p>
       <div class="sub-list">${shown.map(rowHtml).join('')}</div>
-      <p class="muted small">Potrjeno plačilo se šteje v napoved, nova plačila pa še vedno pridejo z uvozom izpiska. Prekličeš ga pri ponudniku, ne tukaj.</p>
+      <details class="info"><summary>Kako deluje</summary><p>✓ potrdi naročnino: šteje se v napoved, nova plačila pa še vedno pridejo z uvozom izpiska. ✕ jo skrije. Prekličeš jo pri ponudniku, ne tukaj.</p></details>
     </section>`;
 }
 

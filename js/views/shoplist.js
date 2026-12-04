@@ -79,7 +79,7 @@ export function renderShoplist(view) {
       <div class="card-head"><h2>Vse v eni trgovini</h2></div>
       ${single.map(x => `<div class="pt-group"><span>${esc(STORE_NAMES[x.store] ?? x.store)}</span><span class="muted small">cena znana za ${x.known} od ${r.count}</span><b>${esc(money(x.total))}</b></div>`).join('')}
     </section>
-    <p class="muted small">Cene primerjam za enako količino: na 1 kg ali 1 l (ali količino, ki jo običajno kupiš), kjer to ni mogoče, pa na pakiranje. Vir so akcije in tvoje cene z računov; kjer v trgovini ni podatka, računam z najvišjo znano ceno postavke, zato so vsote ocena.</p>`}`;
+    <details class="info"><summary>Kako deluje</summary><p>Cene primerjam za enako količino: na 1 kg ali 1 l (ali količino, ki jo običajno kupiš), kjer to ni mogoče, pa na pakiranje. Vir so akcije in tvoje cene z računov; kjer v trgovini ni podatka, računam z najvišjo znano ceno postavke, zato so vsote ocena.</p></details>`}`;
 
   bindShopHeader(view);
   view.querySelector('#slAdd').addEventListener('submit', async e => {

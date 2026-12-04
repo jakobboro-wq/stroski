@@ -397,3 +397,27 @@ export function lineChart(el, labels, series, { format, axisFormat, tooltipTitle
   el._resizeObserver = new ResizeObserver(draw);
   el._resizeObserver.observe(el);
 }
+
+/**
+ * Krog (donut) kot SVG niz: segmenti z zaobljenimi konci in presledki, začetek zgoraj, v smeri urinega kazalca.
+ * segments: [{ value, color, label }]; vrne prazen krog, če ni vrednosti.
+ */
+export function donutSvg(segments, { size = 200, stroke = 14, gap = 5, ariaLabel = '' } = {}) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const list = segments.filter(s => s.value > 0);
+  const total = list.reduce((a, s) => a + s.value, 0);
+  const mid = size / 2;
+  let out = `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="${esc(ariaLabel)}"><g transform="rotate(-90 ${mid} ${mid})" fill="none" stroke-width="${stroke}" stroke-linecap="round">`;
+  if (!total) return `${out}<circle cx="${mid}" cy="${mid}" r="${r}" stroke="var(--surface-2)" stroke-linecap="butt"/></g></svg>`;
+  // Okrogli konci segment podaljšajo za pol debeline na vsaki strani: to odštejemo, da ostane viden presledek.
+  const cut = list.length > 1 ? stroke + gap : 0;
+  let at = 0;
+  for (const s of list) {
+    const len = (s.value / total) * c;
+    const dash = Math.max(0.01, len - cut);
+    out += `<circle cx="${mid}" cy="${mid}" r="${r}" stroke="${esc(s.color)}" stroke-dasharray="${dash.toFixed(2)} ${(c - dash).toFixed(2)}" stroke-dashoffset="${(-(at + cut / 2)).toFixed(2)}"><title>${esc(s.label ?? '')}</title></circle>`;
+    at += len;
+  }
+  return `${out}</g></svg>`;
+}

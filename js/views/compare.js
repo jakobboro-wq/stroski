@@ -77,7 +77,7 @@ function row(c) {
         ${c.stores.length ? `<table class="cmp-table"><thead><tr><th>Trgovina</th><th>Povprečno</th><th>Zadnjič</th><th>Nakupov</th></tr></thead><tbody>
           ${c.stores.map((s, i) => `<tr${i === 0 && c.stores.length > 1 ? ' class="best"' : ''}><td>${esc(storeName(s.store))}</td><td>${esc(money(s.avg))}${per(b)}</td><td>${esc(money(s.last))} <small class="muted">${esc(fmtDay(s.lastDate))}</small></td><td>${s.count}</td></tr>`).join('')}
         </tbody></table>
-        <p class="muted small">Povprečno = plačano (s popusti) ÷ količina. Zadnjič = redna cena ob zadnjem nakupu.</p>`
+        <details class="info"><summary>Kako deluje</summary><p>Povprečno = plačano (s popusti) ÷ količina. Zadnjič = redna cena ob zadnjem nakupu.</p></details>`
         : '<p class="muted small">Količine ni bilo mogoče razbrati iz imen, zato ni cene na enoto.</p>'}
         ${c.deals.length ? `<div class="sub-label">Zdaj v akciji</div>
           <ul class="cmp-deals">${c.deals.slice(0, 5).map(x => `<li><span>${esc(storeName(x.deal.s))}: ${esc(x.deal.n)}</span><b>${esc(money(x.price))}${per(b)}</b></li>`).join('')}</ul>` : ''}

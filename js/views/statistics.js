@@ -7,7 +7,7 @@ import { periodMonths, monthlySavings, savingsSummary, spendPace, weekdaySpend, 
 import { GROUP } from '../products.js';
 import { savings as shopSavings } from '../pantry.js';
 import { signedColumnChart, lineChart, columnChart } from '../charts.js';
-import { esc, money, money0, signedMoney, monthLabel, dayLabel, currentMonth, todayISO } from '../ui.js';
+import { esc, money, money0, signedMoney, monthLabel, dayLabel, currentMonth, todayISO, icons } from '../ui.js';
 
 const PERIODS = [{ n: 6, label: '6 mesecev' }, { n: 12, label: '12 mesecev' }, { n: null, label: 'Vse' }];
 const WEEKDAYS = ['pon', 'tor', 'sre', 'čet', 'pet', 'sob', 'ned'];
@@ -27,13 +27,6 @@ function setUi(changes, view) {
   try { localStorage.setItem(UI_KEY, JSON.stringify({ ...ui(), ...changes })); } catch { /* ni nujno */ }
   renderStatistics(view);
 }
-
-/** Podzavihka Pregleda: Mesec in Statistika. */
-export const overviewTabs = active => `
-  <nav class="subtabs" aria-label="Pregled">
-    <a href="#/pregled"${active === 'pregled' ? ' class="on" aria-current="page"' : ''}>📅 Mesec</a>
-    <a href="#/statistika"${active === 'statistika' ? ' class="on" aria-current="page"' : ''}>📈 Statistika</a>
-  </nav>`;
 
 /** Majhen stolpčni graf v vrstici (zadnji mesec poudarjen). */
 function spark(values, months) {
@@ -84,7 +77,7 @@ function basketCard(b) {
     ${b.prices.length ? `<section class="card">
       <h2>Spremembe cen</h2>
       ${itemList(b.prices, p => `${esc(money(p.first))} → ${esc(money(p.last))}${p.perKg ? ' /kg' : ''} · ${esc(dayLabel(p.from))} – ${esc(dayLabel(p.to))}`, ch)}
-      <p class="muted small">Redna cena na kos ali kg (pred popustom) ob prvem in zadnjem nakupu v obdobju. Izdelki, ki si jih kupil vsaj na dva različna dneva.</p>
+      <details class="info"><summary>Kako je izračunano</summary><p>Redna cena na kos ali kg (pred popustom) ob prvem in zadnjem nakupu v obdobju. Izdelki, ki si jih kupil vsaj na dva različna dneva.</p></details>
     </section>` : ''}`;
 }
 
@@ -95,8 +88,7 @@ export function renderStatistics(view) {
   const idx = buildIndex(state.transactions, kindOf, BASE_CURRENCY);
   const months = periodMonths(idx.first, month, u.period);
   const head = `
-    <header class="page-head"><h1>Statistika</h1></header>
-    ${overviewTabs('statistika')}`;
+    <header class="page-head"><a class="round-btn big" href="#/pregled" aria-label="Nazaj na Pregled">${icons.chevronLeft}</a><h1>Statistika</h1></header>`;
   if (!months.length) {
     view.innerHTML = `${head}<p class="muted">Ko bodo v aplikaciji transakcije, tu vidiš prihranke, tempo porabe in kategorije skozi čas.</p>`;
     return;
@@ -127,8 +119,8 @@ export function renderStatistics(view) {
 
   view.innerHTML = `
     ${head}
-    <div class="chips-row" role="group" aria-label="Obdobje">
-      ${PERIODS.map(p => `<button type="button" class="fchip${u.period === p.n ? ' on' : ''}" data-period="${p.n ?? 'all'}">${p.label}</button>`).join('')}
+    <div class="segbar" role="group" aria-label="Obdobje">
+      ${PERIODS.map(p => `<button type="button"${u.period === p.n ? ' class="on" aria-pressed="true"' : ''} data-period="${p.n ?? 'all'}">${p.label}</button>`).join('')}
     </div>
 
     <div class="tiles four">
@@ -139,7 +131,7 @@ export function renderStatistics(view) {
         ? `<a class="tile tile-link" href="#/zaloga"><div class="tile-label">Pri nakupih prihranjeno</div><div class="tile-value good">${esc(money(shop.total))}</div></a>`
         : `<div class="tile"><div class="tile-label">Najboljši mesec</div><div class="tile-value">${esc(monthLabel(sum.best.month, 'short'))} ${esc(signed0((sum.best.saved)))}</div></div>`}
     </div>
-    <p class="muted small">Prihranek = prihodki − poraba (prenosi med računi in nakupi delnic ne štejejo), za ${esc(periodLabel)}.${shop.total > 0 ? ' Pri nakupih: popusti na računih in nakupi pod tvojo običajno ceno.' : ''}</p>
+    <details class="info"><summary>Kako je izračunano</summary><p>Prihranek = prihodki − poraba (prenosi med računi in nakupi delnic ne štejejo), za ${esc(periodLabel)}.${shop.total > 0 ? ' Pri nakupih: popusti na računih in nakupi pod tvojo običajno ceno.' : ''}</p></details>
 
     <section class="card">
       <div class="card-head"><h2>Prihranek</h2>
@@ -180,7 +172,7 @@ export function renderStatistics(view) {
           <span class="st-ch ${ch == null || Math.abs(ch) < 0.05 ? 'muted' : ch > 0 ? 'bad' : 'good'}">${ch == null ? '' : Math.abs(ch) < 0.05 ? '≈' : `${ch > 0 ? '▲' : '▼'} ${Math.round(Math.abs(ch) * 100)} %`}</span>
         </a>`;
       }).join('')}</div>
-      <p class="muted small">Puščica primerja zadnjo tretjino obdobja s prvo. Tapni kategorijo za transakcije.</p>
+      <details class="info"><summary>Kako brati</summary><p>Puščica primerja zadnjo tretjino obdobja s prvo. Tapni kategorijo za transakcije.</p></details>
     </section>
 
     ${basketCard(basket)}

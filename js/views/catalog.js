@@ -150,7 +150,7 @@ function offerTable(rows, p, s) {
 }
 
 function historyNote() {
-  return `<p class="muted small">Trgovine objavljajo samo akcije, zato so redne cene znane le iz prečrtanih cen in tvojih računov. ${index.since ? `Zgodovina akcij se zbira od ${esc(fmtDay(index.since))}, zato bo »najceneje doslej« vsak teden bolj zanesljivo.` : ''} Cene so preračunane na isto velikost, da se primerja pakiranje z več kosi.</p>`;
+  return `<details class="info"><summary>Kako deluje</summary><p>Trgovine objavljajo samo akcije, zato so redne cene znane le iz prečrtanih cen in tvojih računov. ${index.since ? `Zgodovina akcij se zbira od ${esc(fmtDay(index.since))}, zato bo »najceneje doslej« vsak teden bolj zanesljivo.` : ''} Cene so preračunane na isto velikost, da se primerja pakiranje z več kosi.</p></details>`;
 }
 
 export function renderCatalog(view, params = new URLSearchParams()) {
