@@ -32,6 +32,9 @@ export function shopHeader(active) {
 }
 
 export function bindShopHeader(view) {
+  // Podzavihki so na telefonu vrsta, ki se pomika vstran: izbrani naj bo viden.
+  const on = view.querySelector('.subtabs a.on');
+  if (on) on.parentElement.scrollLeft = on.offsetLeft - (on.parentElement.clientWidth - on.offsetWidth) / 2;
   view.querySelectorAll('.shop-scan').forEach(input => input.addEventListener('change', e => {
     const file = e.target.files[0];
     e.target.value = '';

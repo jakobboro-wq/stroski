@@ -1,62 +1,77 @@
 :root {
   color-scheme: light;
-  --bg: #f3f3f0;
-  --surface: #fcfcfb;
-  --surface-2: #efeee9;
-  --ink: #0b0b0b;
-  --ink-2: #52514e;
-  --muted: #6f6d68;
-  --line: #e1e0d9;
-  --axis: #c3c2b7;
-  --border: rgba(11, 11, 11, 0.1);
-  --accent: #2a78d6;
-  --accent-soft: #b7d3f6;
-  --accent-ink: #1c5cab;
-  --series-2: #eb6834;
+  /* Barve iz DESIGN-revolut.md (svetli način = »canvas-light« pasovi) */
+  --bg: #f4f4f4;              /* surface-soft */
+  --surface: #ffffff;         /* surface-card */
+  --surface-2: #f4f4f4;       /* surface-soft: pilule, mehki gumbi */
+  --ink: #191c1f;             /* ink */
+  --ink-2: #3a3d40;           /* charcoal */
+  --muted: #505a63;           /* mute */
+  --faint: #c9c9cd;           /* faint: pritisnjen gumb */
+  --line: #e2e2e7;            /* hairline-light */
+  --axis: #c9c9cd;
+  --border: #e2e2e7;          /* hairline-light: rob kartic */
+  --accent: #494fdf;          /* primary */
+  --accent-soft: #c9cbf7;
+  --accent-ink: #376cd5;      /* link */
+  --link-weight: inherit;
+  --series-2: #ec7e00;        /* accent-warning */
   --on-accent: #fff;
-  --good: #006300;
-  --bad: #c22f2f;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 24px rgba(0, 0, 0, 0.05);
-  --radius: 16px;
+  --cta: #000000;             /* button-dark */
+  --on-cta: #ffffff;
+  --good: #006400;            /* accent-green-text */
+  --bad: #e23b4a;             /* accent-danger */
+  --shadow: none;
+  --radius: 20px;             /* rounded.lg */
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0d0d0d;
-    --surface: #1a1a19;
-    --surface-2: #262624;
-    --ink: #f0efec;
-    --ink-2: #c3c2b7;
-    --muted: #9a988f;
-    --line: #2c2c2a;
-    --axis: #383835;
-    --border: rgba(255, 255, 255, 0.1);
-    --accent: #3987e5;
-    --accent-soft: #184f95;
-    --accent-ink: #86b6ef;
-    --series-2: #d95926;
-    --good: #2fb52f;
-    --bad: #e66767;
+    /* Temni način = »canvas-dark« pasovi: samo dve temni stopnji */
+    --bg: #000000;              /* canvas-dark */
+    --surface: #16181a;         /* surface-elevated */
+    --surface-2: #000000;
+    --ink: #ffffff;             /* on-dark */
+    --ink-2: rgba(255, 255, 255, 0.72); /* on-dark-mute */
+    --muted: #8d969e;           /* stone */
+    --faint: #c9c9cd;
+    --line: rgba(255, 255, 255, 0.12); /* hairline-dark */
+    --axis: rgba(255, 255, 255, 0.2);
+    --border: rgba(255, 255, 255, 0.12);
+    --accent: #4f55f1;          /* primary-bright */
+    --accent-soft: #2a2d80;
+    --accent-ink: #ffffff;      /* povezave v temnem: bele, krepke (link-emph) */
+    --link-weight: 700;
+    --series-2: #ec7e00;
+    --cta: #ffffff;             /* button-primary */
+    --on-cta: #000000;
+    --good: #00a87e;            /* accent-teal */
+    --bad: #e23b4a;
     --shadow: none;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0d0d0d;
-  --surface: #1a1a19;
-  --surface-2: #262624;
-  --ink: #f0efec;
-  --ink-2: #c3c2b7;
-  --muted: #9a988f;
-  --line: #2c2c2a;
-  --axis: #383835;
-  --border: rgba(255, 255, 255, 0.1);
-  --accent: #3987e5;
-  --accent-soft: #184f95;
-  --accent-ink: #86b6ef;
-  --series-2: #d95926;
-  --good: #2fb52f;
-  --bad: #e66767;
+  /* Temni način = »canvas-dark« pasovi: samo dve temni stopnji */
+  --bg: #000000;              /* canvas-dark */
+  --surface: #16181a;         /* surface-elevated */
+  --surface-2: #000000;
+  --ink: #ffffff;             /* on-dark */
+  --ink-2: rgba(255, 255, 255, 0.72); /* on-dark-mute */
+  --muted: #8d969e;           /* stone */
+  --faint: #c9c9cd;
+  --line: rgba(255, 255, 255, 0.12); /* hairline-dark */
+  --axis: rgba(255, 255, 255, 0.2);
+  --border: rgba(255, 255, 255, 0.12);
+  --accent: #4f55f1;          /* primary-bright */
+  --accent-soft: #2a2d80;
+  --accent-ink: #ffffff;      /* povezave v temnem: bele, krepke (link-emph) */
+  --link-weight: 700;
+  --series-2: #ec7e00;
+  --cta: #ffffff;             /* button-primary */
+  --on-cta: #000000;
+  --good: #00a87e;            /* accent-teal */
+  --bad: #e23b4a;
   --shadow: none;
 }
 
@@ -67,7 +82,8 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 15px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: "cv11", "ss01";
   -webkit-tap-highlight-color: transparent;
 }
 h1, h2, h3 { margin: 0; line-height: 1.2; }
@@ -980,3 +996,37 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .rtc-profit { font-size: 28px; font-weight: 700; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
 .rtc-profit.good { color: var(--good); }
 .rtc-profit.bad { color: var(--bad); }
+
+/* ---------- Videz po DESIGN-revolut.md: črno/belo platno, pilule, brez senc, Inter ---------- */
+body { letter-spacing: 0.016em; }                       /* body-md: +0,24 px */
+h1 { font-size: 28px; font-weight: 500; line-height: 1.19; letter-spacing: -0.01em; }  /* heading, Inter kot nadomestek: −1 % */
+h2 { font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
+a { font-weight: var(--link-weight); }
+.card, .tile, .tx-list { border-radius: var(--radius); box-shadow: none; }
+.btn { min-height: 44px; border-radius: 999px; font-weight: 600; }   /* rounded.full, button-md */
+.btn.small { min-height: 36px; font-size: 14px; }                   /* button-pill-sm */
+.btn.primary { background: var(--cta); color: var(--on-cta); }
+.btn.primary:hover { filter: none; }
+.btn.primary:active { background: var(--faint); color: #000; }      /* button-primary-pressed */
+input, select, textarea { border-radius: 12px; }                     /* rounded.md */
+input:not([type=checkbox]):not([type=radio]):not([type=range]), select { min-height: 48px; }
+.pill { font-size: 13px; padding: 4px 12px; }                        /* badge-tag */
+.emoji-badge { border-radius: 50%; }
+.fab { background: var(--accent); color: #fff; box-shadow: none; }
+.nav { background: var(--bg); }
+.nav a.active { color: var(--ink); }
+@media (min-width: 900px) {
+  .fab { border-radius: 999px; }
+  .nav a { border-radius: 999px; }
+  .nav a:hover, .nav a.active { background: var(--surface); }
+}
+.subtabs { position: relative; gap: 6px; padding: 2px 0; background: none; overflow-x: auto; scrollbar-width: none; }
+.subtabs::-webkit-scrollbar { display: none; }
+.subtabs a, .subtabs a:not(.on) { flex: 0 0 auto; padding: 8px 16px; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; } /* sub-nav-pill */
+.subtabs a.on { background: var(--cta); color: var(--on-cta); box-shadow: none; }
+.seg-mini { border-radius: 999px; }
+.seg-mini button { border-radius: 999px; }
+.seg-mini button.on { background: var(--cta); color: var(--on-cta); box-shadow: none; }
+.sheet { border-radius: 24px; }
+@media (max-width: 640px) { .sheet { border-radius: 24px 24px 0 0; } }
+.hero-value, .rtc-profit, .cat-hero-price, .import-stats b { font-weight: 500; line-height: 1; letter-spacing: -0.01em; } /* display: Inter kot nadomestek */
