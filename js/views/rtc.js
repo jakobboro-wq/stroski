@@ -63,6 +63,7 @@ function card(c, margin) {
 }
 
 function body({ p, s, deal }, margin) {
+  const today = todayISO();
   const base = s.homeCost ?? s.lastCost;
   const facts = [
     base != null ? `Nabavna cena: <b>${esc(money(base))}/kos</b>${s.homeCost != null ? ' (kosi doma)' : ' (zadnji nakup)'}${s.avgCost != null && s.avgCost !== base ? `, povprečno ${esc(money(s.avgCost))}` : ''}.` : 'Nabavna cena še ni znana: slikaj račun ali vpiši nakup brez računa.',
@@ -83,16 +84,20 @@ function body({ p, s, deal }, margin) {
       ${facts.map(f => `<p class="small">${f}</p>`).join('')}
       <div class="rtc-forms">
         <form data-kind="in"><b>Vložil v hladilnik</b>
+          <label class="field">Dan<input name="date" type="date" value="${today}" max="${today}" required></label>
           <label class="field">Kosov<input name="qty" inputmode="numeric" required></label>
           <label class="field">Cena na tablici (€/kos)<input name="price" inputmode="decimal" value="${esc(priceText(suggestIn))}" required></label>
           <button class="btn small primary">Vpiši</button></form>
         <form data-kind="count"><b>Preštel</b>
+          <label class="field">Dan<input name="date" type="date" value="${today}" max="${today}" required></label>
           <label class="field">Kosov v hladilniku<input name="qty" inputmode="numeric" required></label>
           <button class="btn small">Vpiši</button></form>
         <form data-kind="price"><b>Nova cena na tablici</b>
+          <label class="field">Dan<input name="date" type="date" value="${today}" max="${today}" required></label>
           <label class="field">€/kos<input name="price" inputmode="decimal" value="${esc(priceText(s.promo ?? s.suggest))}" required></label>
           <button class="btn small">Vpiši</button></form>
         <form data-kind="buy"><b>Nakup brez računa</b>
+          <label class="field">Dan<input name="date" type="date" value="${today}" max="${today}" required></label>
           <label class="field">Kosov<input name="qty" inputmode="numeric" required></label>
           <label class="field">€/kos<input name="price" inputmode="decimal" required></label>
           <button class="btn small">Vpiši</button></form>
@@ -163,7 +168,9 @@ export function renderRtc(view) {
     const price = f.price ? Math.round(num(f.price.value) * 100) / 100 : null;
     if (f.qty && !(kind === 'count' ? qty >= 0 : qty > 0)) { toast('Vpiši število kosov.'); return; }
     if (f.price && !(price > 0)) { toast('Vpiši ceno.'); return; }
-    const move = { id: newId(), date: today, pid, kind, ...(qty != null ? { qty } : {}), ...(price != null ? { price } : {}) };
+    const date = f.date?.value || today;
+    if (date > today) { toast('Dan ne more biti v prihodnosti.'); return; }
+    const move = { id: newId(), date, pid, kind, ...(qty != null ? { qty } : {}), ...(price != null ? { price } : {}) };
     await saveLedger({ moves: [...ledger().moves, move] });
     // Cena na tablici je tudi prodajna cena v Izdelkih (zaslužek pri akcijah).
     if (kind === 'in' || kind === 'price') await saveCatalog(catalog().map(p => (p.id === pid ? { ...p, sell: price } : p)));
