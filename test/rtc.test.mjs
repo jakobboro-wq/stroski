@@ -103,3 +103,11 @@ test('applyImport: najde obstoječi izdelek (tudi »bel« = »white«), doda nov
   assert.throws(() => applyImport(cat, [], { products: [{ key: 'l', name: 'L', terms: ['l'], moves: [{ date: 'včeraj', kind: 'in', qty: 1, price: 1 }] }] }));
   assert.throws(() => applyImport(cat, [], { products: [{ key: 'l', name: 'L', terms: ['l'], moves: [{ date: '2026-11-20', kind: 'in', qty: 1 }] }] }));
 });
+
+test('uniformPrice: povprečna nabavna cena vse zaloge (doma + hladilnik), navzgor na 0,10 €', async () => {
+  const { uniformPrice } = await import('../js/rtc.js');
+  const a = { home: 28, homeValue: 16.8, fridgeEst: 3, fridgeValue: 3.69 };   // 0,60 doma, 1,23 v hladilniku
+  const b = { home: 59, homeValue: 49.8, fridgeEst: 0, fridgeValue: 0 };
+  assert.deepEqual(uniformPrice([a, b]), { price: 0.8, pcs: 90, value: 70.29 });
+  assert.equal(uniformPrice([{ home: 0, homeValue: 0, fridgeEst: 0, fridgeValue: 0 }]), null);
+});

@@ -136,7 +136,8 @@ export function rtcStatus(product, lots, moves, { margin = 20, today }) {
   const slow = rate && fridgeEst > 0 && fridgeEst / rate > SLOW_DAYS;
   const promoPrice = suggestPrice(fridgeCost ?? base, Math.min(margin, 5));
   return {
-    home: sumPcs(home), homeValue: round2(home.reduce((v, x) => v + x.pcs * (x.cost ?? lastCost ?? 0), 0)), fridge: fridgeNow, fridgeEst, counted: lastCount, sold,
+    home: sumPcs(home), homeValue: round2(home.reduce((v, x) => v + x.pcs * (x.cost ?? lastCost ?? 0), 0)), fridge: fridgeNow,
+    fridgeValue: round2(fridgeEst * (fridgeCost ?? lastCost ?? 0)), fridgeEst, counted: lastCount, sold,
     rate: rate ? round2(rate * 7) : null,
     weeksLeft: rate && fridgeEst ? round2(fridgeEst / rate / 7) : null,
     revenue: round2(revenue), cogs: round2(cogs), profit: round2(revenue - cogs),
@@ -150,6 +151,17 @@ export function rtcStatus(product, lots, moves, { margin = 20, today }) {
   };
 }
 
+/**
+ * Enotna cena za vse izdelke v hladilniku: povprečna nabavna cena zaloge, ki jo še imaš (doma in v hladilniku,
+ * vsi izdelki skupaj), zaokrožena navzgor na 0,10 €. Ko kupiš ceneje ali dražje, se premakne sama.
+ * Vrne { price, pcs, value } ali null, če zaloge ni.
+ */
+export function uniformPrice(list, step = 0.1) {
+  const pcs = list.reduce((n, s) => n + s.home + s.fridgeEst, 0);
+  const value = round2(list.reduce((v, s) => v + s.homeValue + s.fridgeValue, 0));
+  return pcs > 0 && value > 0 ? { price: roundUp(value / pcs, step), pcs, value } : null;
+}
+
 /** Skupaj za vse izdelke: zaslužek, prodani kosi, vrednost zaloge po nabavni ceni. */
 export function rtcTotals(list) {
   const t = { sold: 0, revenue: 0, profit: 0, stock: 0 };
@@ -157,7 +169,7 @@ export function rtcTotals(list) {
     t.sold += s.sold;
     t.revenue += s.revenue;
     t.profit += s.profit;
-    t.stock += (s.homeValue ?? s.home * (s.homeCost ?? s.lastCost ?? 0)) + s.fridgeEst * (s.fridgeCost ?? s.lastCost ?? 0);
+    t.stock += s.homeValue + s.fridgeValue;
   }
   return { sold: t.sold, revenue: round2(t.revenue), profit: round2(t.profit), stock: round2(t.stock) };
 }

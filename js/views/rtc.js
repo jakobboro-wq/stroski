@@ -3,7 +3,7 @@
 
 import { state, getSetting, saveSetting } from '../store.js';
 import { productOffers, productSummary, withPieceSize } from '../catalog.js';
-import { rtcLots, rtcStatus, rtcTotals, applyImport } from '../rtc.js';
+import { rtcLots, rtcStatus, rtcTotals, applyImport, uniformPrice } from '../rtc.js';
 import { purchases } from '../pantry.js';
 import { storeOf } from '../shoplist.js';
 import { STORE_NAMES } from '../deals.js';
@@ -35,15 +35,15 @@ function dealNow(product, deals, today) {
   return s.now && p.size ? s.now : null;
 }
 
-function card(c, margin) {
+const differs = (s, U) => U && s.price != null && Math.abs(s.price - U.price) >= 0.005;
+
+function card(c, U) {
   const { p, s, deal } = c;
   const isOpen = open.has(p.id);
   const base = s.homeCost ?? s.lastCost;
   const pills = [
-    s.loss && '<span class="pill bad">pod nabavno ceno</span>',
-    s.promo && `<span class="pill">akcija ${esc(money(s.promo))}</span>`,
+    differs(s, U) && `<span class="pill bad">nastavi ${esc(money(U.price))}</span>`,
     deal && base != null && deal.eq < base * 0.97 && `<span class="pill good">v trgovini ${esc(money(deal.eq))}</span>`,
-    !s.loss && s.price != null && s.suggest != null && Math.abs(s.suggest - s.price) >= 0.095 && `<span class="pill">predlog ${esc(money(s.suggest))}</span>`,
   ].filter(Boolean);
   const meta = [
     `doma ${s.home}`,
@@ -58,27 +58,25 @@ function card(c, margin) {
           <span class="tx-meta">${esc(meta)}</span></span>
         ${pills.join('')}
       </button>
-      ${isOpen ? body(c, margin) : ''}
+      ${isOpen ? body(c, U) : ''}
     </section>`;
 }
 
-function body({ p, s, deal }, margin) {
+function body({ p, s, deal }, U) {
   const today = todayISO();
   const base = s.homeCost ?? s.lastCost;
   const facts = [
     base != null ? `Nabavna cena: <b>${esc(money(base))}/kos</b>${s.homeCost != null ? ' (kosi doma)' : ' (zadnji nakup)'}${s.avgCost != null && s.avgCost !== base ? `, povprečno ${esc(money(s.avgCost))}` : ''}.` : 'Nabavna cena še ni znana: slikaj račun ali vpiši nakup brez računa.',
-    s.suggest != null ? `Predlagana cena pri marži ${esc(margin)} %: <b>${esc(money(s.suggest))}</b>${s.price != null ? ` (zdaj na tablici ${esc(money(s.price))})` : ''}.` : '',
+    differs(s, U) ? `Na tablici je ${esc(money(s.price))}, enotna cena je <b>${esc(money(U.price))}</b>.` : '',
     s.counted ? `V hladilniku: ${s.fridgeEst !== s.fridge ? `ocena <b>~${esc(s.fridgeEst)}</b>` : `<b>${esc(s.fridge)}</b>`} (zadnje štetje ${esc(fmtDay(s.counted.date))}: ${esc(s.counted.qty)}${s.fridge !== s.counted.qty ? `, od takrat vloženih ${esc(s.fridge - s.counted.qty)}` : ''}).` : s.loads.length ? `V hladilniku: ${esc(s.fridge)} vloženih, še nič preštetih.` : '',
     s.rate != null ? `Prodaja: ${esc(numText(s.rate))} kosov na teden${s.weeksLeft != null ? `, zaloge v hladilniku za ~${s.weeksLeft < 2 ? esc(plural(Math.max(1, Math.round(s.weeksLeft * 7)), ['dan', 'dneva', 'dni', 'dni'])) : `${esc(numText(Math.round(s.weeksLeft)))} tednov`}` : ''}.` : s.loads.length ? 'Hitrost prodaje bo znana po prvem štetju.' : '',
     s.sold ? `Prodanih ${esc(plural(s.sold, PCS))} za ${esc(money(s.revenue))}, zaslužek <b>${esc(money(s.profit))}</b>.` : '',
-    s.loss ? `⚠️ Cena na tablici je pod nabavno ceno kosov v hladilniku (${esc(money(s.fridgeCost))}).` : '',
-    s.promo ? `💡 Gre počasi: z akcijo ${esc(money(s.promo))} bi zalogo hitreje prodal in še pokril nabavno ceno.` : '',
     deal ? `🏷️ Zdaj v akciji: ${esc(store(deal.s))} ${esc(money(deal.eq))}/kos${deal.to ? ` do ${esc(fmtDay(deal.to))}` : ''}${base != null && deal.eq < base * 0.97 ? ' – ceneje od tvoje nabavne, splača se nakupiti.' : '.'}` : '',
     s.noCost ? `Brez nabavne cene: ${esc(plural(s.noCost, PCS))} (vložil si več, kot je kosov na računih; slikaj račun ali vpiši nakup brez računa).` : '',
   ].filter(Boolean);
   const moves = [...s.loads, ...s.counts, ...ledger().moves.filter(m => m.pid === p.id && (m.kind === 'price' || m.kind === 'buy'))]
     .sort((a, b) => b.date.localeCompare(a.date));
-  const suggestIn = s.suggest ?? s.price;
+  const suggestIn = U?.price ?? s.price;
   return `
     <div class="cmp-body">
       ${facts.map(f => `<p class="small">${f}</p>`).join('')}
@@ -94,7 +92,7 @@ function body({ p, s, deal }, margin) {
           <button class="btn small">Vpiši</button></form>
         <form data-kind="price"><b>Nova cena na tablici</b>
           <label class="field">Dan<input name="date" type="date" value="${today}" max="${today}" required></label>
-          <label class="field">€/kos<input name="price" inputmode="decimal" value="${esc(priceText(s.promo ?? s.suggest))}" required></label>
+          <label class="field">€/kos<input name="price" inputmode="decimal" value="${esc(priceText(U?.price ?? s.price))}" required></label>
           <button class="btn small">Vpiši</button></form>
         <form data-kind="buy"><b>Nakup brez računa</b>
           <label class="field">Dan<input name="date" type="date" value="${today}" max="${today}" required></label>
@@ -155,16 +153,20 @@ export function renderRtc(view, params) {
   const deals = availableDeals(today, rerender);
   const list = mine.map(p => {
     const lots = rtcLots(p, buys, { storeOf, overrides: L.overrides, moves: L.moves, from: p.rtcFrom ?? '' });
-    return { p, s: rtcStatus(p, lots, L.moves, { margin: L.margin, today }), deal: dealNow(p, deals, today) };
+    return { p, s: rtcStatus(p, lots, L.moves, { margin: 0, today }), deal: dealNow(p, deals, today) };
   });
   const t = rtcTotals(list.map(c => c.s));
+  const U = uniformPrice(list.map(c => c.s));
+  const toSet = U ? list.filter(c => differs(c.s, U)) : [];
   const others = all.filter(p => !p.rtc);
 
   view.innerHTML = `
     ${shopHeader('rtc')}
     <section class="card">
-      <div class="card-head spread"><h2>🧊 Hladilnik RTC</h2>
-        <label class="rtc-margin">Marža <input id="rtcMargin" inputmode="numeric" value="${esc(L.margin)}"> %</label></div>
+      <div class="card-head"><h2>🧊 Hladilnik RTC</h2></div>
+      ${U ? `<p class="rtc-price">Cena za vse: <b>${esc(money(U.price))}</b></p>
+        <p class="muted small">Povprečna nabavna cena zaloge, ki jo še imaš: ${esc(plural(U.pcs, PCS))} za ${esc(money(U.value))}, zaokroženo navzgor na 0,10 €. Ko kupiš ceneje ali dražje, se premakne sama.</p>
+        ${toSet.length ? `<p class="small">Na tablici nastavi na ${esc(money(U.price))}: ${esc(toSet.map(c => c.p.name).join(', '))}. <button type="button" class="btn small primary" id="rtcSetAll">Nastavil sem</button></p>` : ''}` : ''}
       ${list.length ? `<p class="small">Prodanih ${esc(plural(t.sold, PCS))} za ${esc(money(t.revenue))} · zaslužek <b>${esc(money(t.profit))}</b> · zaloga vredna ${esc(money(t.stock))} (po nabavni ceni)</p>
         <p class="muted small">Prodano se izračuna iz štetij: vloženo − preštetih kosov. Nabavna cena gre po vrstnem redu nakupov (najprej najstarejši kosi).</p>` : '<p class="muted small">Dodaj izdelke, ki jih nosiš v hladilnik. Nakupi z računov se potem štejejo sami.</p>'}
       ${others.length ? `<div class="rtc-add"><select id="rtcPick" aria-label="Izdelek iz knjižnice"><option value="">Dodaj izdelek iz knjižnice …</option>${others.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.size ? ` ${esc(p.size)}` : ''}</option>`).join('')}</select>
@@ -175,7 +177,7 @@ export function renderRtc(view, params) {
         <button type="button" class="btn small" id="rtcImport">Uvozi</button></details>
       <p class="muted small">1 kos = toliko, kot prodaš naenkrat: pri Kinder Buenu en paketek 43 g (2 palčki), zato je »3 x 43 g« 3 kosi.</p>
     </section>
-    ${list.map(c => card(c, L.margin)).join('')}`;
+    ${list.map(c => card(c, U)).join('')}`;
 
   bindShopHeader(view);
   view.querySelectorAll('.cmp-head').forEach(b => b.addEventListener('click', () => {
@@ -184,10 +186,12 @@ export function renderRtc(view, params) {
     rerender();
   }));
   view.querySelector('#rtcImport').addEventListener('click', () => runImport(view.querySelector('#rtcCode').value));
-  view.querySelector('#rtcMargin').addEventListener('change', async e => {
-    const m = num(e.target.value);
-    if (!(m >= 0 && m < 500)) { toast('Marža mora biti med 0 in 500 %.'); return; }
-    await saveLedger({ margin: m });
+  view.querySelector('#rtcSetAll')?.addEventListener('click', async () => {
+    const ids = new Set(toSet.map(c => c.p.id));
+    const moves = toSet.map(c => ({ id: newId(), date: today, pid: c.p.id, kind: 'price', price: U.price }));
+    await saveLedger({ moves: [...ledger().moves, ...moves] });
+    await saveCatalog(catalog().map(p => (ids.has(p.id) ? { ...p, sell: U.price } : p)));
+    toast('Vpisano');
   });
   view.querySelector('#rtcAdd')?.addEventListener('click', async () => {
     const id = view.querySelector('#rtcPick').value;
