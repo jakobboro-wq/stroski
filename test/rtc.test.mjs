@@ -111,3 +111,19 @@ test('uniformPrice: povprečna nabavna cena vse zaloge (doma + hladilnik), navzg
   assert.deepEqual(uniformPrice([a, b]), { price: 0.8, pcs: 90, value: 70.29 });
   assert.equal(uniformPrice([{ home: 0, homeValue: 0, fridgeEst: 0, fridgeValue: 0 }]), null);
 });
+
+test('rtcProfit: zaslužek po mesecih (na dan štetja), po izdelkih in še v zalogi', async () => {
+  const { rtcProfit } = await import('../js/rtc.js');
+  const moves = [
+    { id: 'a', pid: 'p1', kind: 'in', date: '2026-11-03', qty: 8, price: 0.8 },
+    { id: 'b', pid: 'p1', kind: 'count', date: '2026-11-17', qty: 5 },   // 3 × (0,80 − 0,50)
+    { id: 'c', pid: 'p1', kind: 'count', date: '2026-12-02', qty: 1 },   // 3 × 0,30 + 1 × (0,80 − 0,60)
+  ];
+  const s = rtcStatus(BAR, lots(), moves, { today: '2026-12-02' });
+  const r = rtcProfit([{ name: 'Lesko', s }], 0.7);
+  assert.equal(r.total, 2);
+  assert.equal(r.sold, 7);
+  assert.deepEqual(r.months.map(m => [m.month, m.profit, m.sold]), [['2026-12', 1.1, 4], ['2026-11', 0.9, 3]]);
+  assert.equal(r.ahead, round(3 * 0.7 - 3 * 0.6));   // 1 v hladilniku + 2 doma, vsi po 0,60
+});
+const round = v => Math.round(v * 100) / 100;

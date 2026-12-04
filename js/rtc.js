@@ -111,15 +111,18 @@ export function rtcStatus(product, lots, moves, { margin = 20, today }) {
     } else if (m.kind === 'count' && m.qty >= 0) {
       const before = sumPcs(fridge);
       const s = before - m.qty;
+      let rev = 0, cg = 0;
       if (s >= 0) {
         for (const x of take(fridge, s)) {
           if (x.missing) continue;
           sold += x.pcs;
-          revenue += x.pcs * (x.price ?? 0);
-          if (x.cost != null) cogs += x.pcs * x.cost;
+          rev += x.pcs * (x.price ?? 0);
+          if (x.cost != null) cg += x.pcs * x.cost;
         }
       } else fridge.push({ pcs: -s, cost: null, price }); // naštel več, kot je bilo vpisano
-      counts.push({ ...m, sold: Math.max(0, s), before });
+      revenue += rev;
+      cogs += cg;
+      counts.push({ ...m, sold: Math.max(0, s), before, revenue: round2(rev), profit: round2(rev - cg) });
       lastCount = m;
     }
   }
@@ -160,6 +163,40 @@ export function uniformPrice(list, step = 0.1) {
   const pcs = list.reduce((n, s) => n + s.home + s.fridgeEst, 0);
   const value = round2(list.reduce((v, s) => v + s.homeValue + s.fridgeValue, 0));
   return pcs > 0 && value > 0 ? { price: roundUp(value / pcs, step), pcs, value } : null;
+}
+
+/**
+ * Seštevalnik zaslužka: prodaja se pokaže ob štetju, zato zaslužek šteje na dan štetja.
+ * list: [{ name, s: rtcStatus }], price: cena za preostalo zalogo (enotna cena) ali null.
+ * Vrne { total, revenue, sold, months: [{ month: '2026-11', profit, revenue, sold }] (najnovejši prvi),
+ *        products: [{ name, profit, sold }], ahead (zaslužek, če prodaš vso zalogo po ceni price) }.
+ */
+export function rtcProfit(list, price = null) {
+  const months = new Map();
+  let total = 0, revenue = 0, sold = 0, ahead = 0;
+  const products = [];
+  for (const { name, s } of list) {
+    for (const c of s.counts) {
+      const k = c.date.slice(0, 7);
+      const m = months.get(k) ?? { month: k, profit: 0, revenue: 0, sold: 0 };
+      m.profit += c.profit;
+      m.revenue += c.revenue;
+      m.sold += c.sold;
+      months.set(k, m);
+    }
+    total += s.profit;
+    revenue += s.revenue;
+    sold += s.sold;
+    products.push({ name, profit: s.profit, sold: s.sold });
+    const p = price ?? s.price;
+    if (p != null) ahead += (s.home + s.fridgeEst) * p - s.homeValue - s.fridgeValue;
+  }
+  return {
+    total: round2(total), revenue: round2(revenue), sold,
+    months: [...months.values()].map(m => ({ ...m, profit: round2(m.profit), revenue: round2(m.revenue) })).sort((a, b) => b.month.localeCompare(a.month)),
+    products: products.sort((a, b) => b.profit - a.profit),
+    ahead: round2(ahead),
+  };
 }
 
 /** Skupaj za vse izdelke: zaslužek, prodani kosi, vrednost zaloge po nabavni ceni. */

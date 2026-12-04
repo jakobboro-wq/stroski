@@ -3,13 +3,13 @@
 
 import { state, getSetting, saveSetting } from '../store.js';
 import { productOffers, productSummary, withPieceSize } from '../catalog.js';
-import { rtcLots, rtcStatus, rtcTotals, applyImport, uniformPrice } from '../rtc.js';
+import { rtcLots, rtcStatus, rtcTotals, applyImport, uniformPrice, rtcProfit } from '../rtc.js';
 import { purchases } from '../pantry.js';
 import { storeOf } from '../shoplist.js';
 import { STORE_NAMES } from '../deals.js';
 import { availableDeals } from './deals.js';
 import { shopHeader, bindShopHeader } from './shop-nav.js';
-import { esc, money, plural, todayISO, toast, ask } from '../ui.js';
+import { esc, money, signedMoney, monthLabel, plural, todayISO, toast, ask } from '../ui.js';
 
 const PCS = ['kos', 'kosa', 'kosi', 'kosov'];
 const open = new Set();
@@ -141,6 +141,21 @@ async function runImport(text) {
   }
 }
 
+/** Seštevalnik zaslužka: skupaj, po mesecih, po izdelkih in koliko še prinese zaloga. */
+function profitCard(P, U) {
+  return `
+    <section class="card">
+      <div class="card-head"><h2>💰 Zaslužek</h2></div>
+      <p class="rtc-profit ${P.total < 0 ? 'bad' : 'good'}">${esc(signedMoney(P.total))}</p>
+      <p class="muted small">Prodanih ${esc(plural(P.sold, PCS))} za ${esc(money(P.revenue))}. Prodaja se pokaže ob štetju, zato zaslužek šteje na dan štetja.</p>
+      ${P.months.length ? `<table class="cmp-table"><thead><tr><th>Mesec</th><th>Prodanih</th><th>Prodaja</th><th>Zaslužek</th></tr></thead><tbody>
+        ${P.months.map(m => `<tr><td>${esc(monthLabel(m.month))}</td><td>${m.sold}</td><td>${esc(money(m.revenue))}</td><td>${esc(signedMoney(m.profit))}</td></tr>`).join('')}
+      </tbody></table>` : ''}
+      ${P.products.length > 1 ? `<p class="small">${P.products.map(x => `${esc(x.name)}: ${esc(signedMoney(x.profit))} (${esc(plural(x.sold, PCS))})`).join(' · ')}</p>` : ''}
+      <p class="small">Še v zalogi: ${esc(signedMoney(P.ahead))}${U ? `, če vse prodaš po ${esc(money(U.price))}` : ''}.</p>
+    </section>`;
+}
+
 export function renderRtc(view, params) {
   const code = params?.get?.('uvoz');
   if (code) { location.replace('#/rtc'); runImport(code); return; }
@@ -158,6 +173,7 @@ export function renderRtc(view, params) {
   const t = rtcTotals(list.map(c => c.s));
   const U = uniformPrice(list.map(c => c.s));
   const toSet = U ? list.filter(c => differs(c.s, U)) : [];
+  const P = rtcProfit(list.map(c => ({ name: c.p.name, s: c.s })), U?.price ?? null);
   const others = all.filter(p => !p.rtc);
 
   view.innerHTML = `
@@ -167,7 +183,7 @@ export function renderRtc(view, params) {
       ${U ? `<p class="rtc-price">Cena za vse: <b>${esc(money(U.price))}</b></p>
         <p class="muted small">Povprečna nabavna cena zaloge, ki jo še imaš: ${esc(plural(U.pcs, PCS))} za ${esc(money(U.value))}, zaokroženo navzgor na 0,10 €. Ko kupiš ceneje ali dražje, se premakne sama.</p>
         ${toSet.length ? `<p class="small">Na tablici nastavi na ${esc(money(U.price))}: ${esc(toSet.map(c => c.p.name).join(', '))}. <button type="button" class="btn small primary" id="rtcSetAll">Nastavil sem</button></p>` : ''}` : ''}
-      ${list.length ? `<p class="small">Prodanih ${esc(plural(t.sold, PCS))} za ${esc(money(t.revenue))} · zaslužek <b>${esc(money(t.profit))}</b> · zaloga vredna ${esc(money(t.stock))} (po nabavni ceni)</p>
+      ${list.length ? `<p class="small">Zaloga vredna ${esc(money(t.stock))} (po nabavni ceni).</p>
         <p class="muted small">Prodano se izračuna iz štetij: vloženo − preštetih kosov. Nabavna cena gre po vrstnem redu nakupov (najprej najstarejši kosi).</p>` : '<p class="muted small">Dodaj izdelke, ki jih nosiš v hladilnik. Nakupi z računov se potem štejejo sami.</p>'}
       ${others.length ? `<div class="rtc-add"><select id="rtcPick" aria-label="Izdelek iz knjižnice"><option value="">Dodaj izdelek iz knjižnice …</option>${others.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.size ? ` ${esc(p.size)}` : ''}</option>`).join('')}</select>
         <button type="button" class="btn small" id="rtcAdd">Dodaj</button></div>` : ''}
@@ -177,6 +193,7 @@ export function renderRtc(view, params) {
         <button type="button" class="btn small" id="rtcImport">Uvozi</button></details>
       <p class="muted small">1 kos = toliko, kot prodaš naenkrat: pri Kinder Buenu en paketek 43 g (2 palčki), zato je »3 x 43 g« 3 kosi.</p>
     </section>
+    ${list.length ? profitCard(P, U) : ''}
     ${list.map(c => card(c, U)).join('')}`;
 
   bindShopHeader(view);
