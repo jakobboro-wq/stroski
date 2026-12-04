@@ -10,7 +10,7 @@
 //   buy   – nakup brez slikanega računa: qty kosov po price (€/kos)
 
 import { norm, packSize } from './products.js';
-import { productOffers, offerKey } from './catalog.js';
+import { productOffers, offerKey, variantKey } from './catalog.js';
 
 const round2 = v => Math.round(v * 100) / 100;
 const DAY = 86400000;
@@ -53,7 +53,7 @@ export function rtcLots(product, purchases, { storeOf = () => null, overrides = 
     lots.push({ id, date: p.date, store, name: p.name, pcs, cost: round2(p.amount / pcs), paid: p.amount, src: 'receipt' });
   }
   for (const m of moves) {
-    if (m.pid === product.id && m.kind === 'buy' && m.qty > 0) lots.push({ id: m.id, date: m.date, store: null, name: 'ročni vnos', pcs: m.qty, cost: m.price ?? null, paid: m.price != null ? round2(m.price * m.qty) : null, src: 'buy' });
+    if (m.pid === product.id && m.kind === 'buy' && m.qty > 0) lots.push({ id: m.id, date: m.date, store: null, name: m.note ?? 'ročni vnos', pcs: m.qty, cost: m.price ?? null, paid: m.price != null ? round2(m.price * m.qty) : null, src: 'buy' });
   }
   return lots.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -136,7 +136,7 @@ export function rtcStatus(product, lots, moves, { margin = 20, today }) {
   const slow = rate && fridgeEst > 0 && fridgeEst / rate > SLOW_DAYS;
   const promoPrice = suggestPrice(fridgeCost ?? base, Math.min(margin, 5));
   return {
-    home: sumPcs(home), fridge: fridgeNow, fridgeEst, counted: lastCount, sold,
+    home: sumPcs(home), homeValue: round2(home.reduce((v, x) => v + x.pcs * (x.cost ?? lastCost ?? 0), 0)), fridge: fridgeNow, fridgeEst, counted: lastCount, sold,
     rate: rate ? round2(rate * 7) : null,
     weeksLeft: rate && fridgeEst ? round2(fridgeEst / rate / 7) : null,
     revenue: round2(revenue), cogs: round2(cogs), profit: round2(revenue - cogs),
@@ -157,7 +157,57 @@ export function rtcTotals(list) {
     t.sold += s.sold;
     t.revenue += s.revenue;
     t.profit += s.profit;
-    t.stock += s.home * (s.homeCost ?? s.lastCost ?? 0) + s.fridgeEst * (s.fridgeCost ?? s.lastCost ?? 0);
+    t.stock += (s.homeValue ?? s.home * (s.homeCost ?? s.lastCost ?? 0)) + s.fridgeEst * (s.fridgeCost ?? s.lastCost ?? 0);
   }
   return { sold: t.sold, revenue: round2(t.revenue), profit: round2(t.profit), stock: round2(t.stock) };
+}
+
+// ---------- Uvoz vpisov (koda ali povezava #/rtc?uvoz=…, npr. pripravljena v pogovoru s Claude) ----------
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const KINDS = new Set(['in', 'count', 'price', 'buy']);
+const str = (v, max) => typeof v === 'string' && v.trim() && v.length <= max;
+const list = (v, max) => Array.isArray(v) && v.length <= max && v.every(x => str(x, 40));
+
+/**
+ * Uvoz: { products: [{ key, name, size?, terms, variant?, not?, from?, sell?, moves: [{ date, kind, qty?, price?, note? }] }] }.
+ * Izdelek poišče v knjižnici (ista različica in vsaj eno skupno iskalno ime), sicer ga doda. Izdelek dobi oznako rtc;
+ * from = nakupi z računov pred tem dnem ne štejejo (vneseni so ročno). Vpisi imajo stalne id-je, ponoven uvoz jih ne podvoji.
+ * Vrne { products, moves, summary: [{ name, created, added }] }; ob napačnih podatkih vrže napako.
+ */
+export function applyImport(catalog, moves, data, newPid = key => `p${Date.now().toString(36)}${key}`) {
+  if (!data || !Array.isArray(data.products) || !data.products.length || data.products.length > 20) throw new Error('Uvoz nima izdelkov.');
+  let products = [...catalog];
+  const out = [...moves];
+  const ids = new Set(moves.map(m => m.id));
+  const summary = [];
+  for (const d of data.products) {
+    if (!/^[a-z0-9-]{1,20}$/.test(d.key ?? '') || !str(d.name, 80) || !list(d.terms, 10) || !d.terms.length
+      || (d.variant != null && !list(d.variant, 10)) || (d.not != null && !list(d.not, 20)) || (d.size != null && !str(d.size, 20))
+      || (d.from != null && !ISO.test(d.from)) || (d.sell != null && !(d.sell > 0 && d.sell < 1000))
+      || !Array.isArray(d.moves) || d.moves.length > 300) throw new Error(`Napačen izdelek v uvozu: ${String(d.name ?? d.key).slice(0, 40)}`);
+    const variant = variantKey(d.variant ?? []);
+    let p = products.find(x => variantKey(x.variant ?? []) === variant && (x.terms ?? []).some(t => d.terms.includes(t)));
+    const created = !p;
+    if (!p) {
+      p = { id: newPid(d.key), name: d.name.trim(), size: d.size ?? '', terms: d.terms, variant: d.variant ?? [], not: d.not ?? [], links: {} };
+      products.push(p);
+    }
+    const next = { ...p, rtc: true, ...(d.from ? { rtcFrom: d.from } : {}), ...(d.sell ? { sell: d.sell } : {}), ...(!p.size && d.size ? { size: d.size } : {}) };
+    products = products.map(x => (x.id === p.id ? next : x));
+    let added = 0;
+    d.moves.forEach((m, i) => {
+      const ok = ISO.test(m?.date ?? '') && KINDS.has(m.kind)
+        && (m.kind === 'price' || (Number.isInteger(m.qty) && m.qty >= (m.kind === 'count' ? 0 : 1) && m.qty <= 10000))
+        && (m.kind === 'count' || (m.price > 0 && m.price < 1000))
+        && (m.note == null || str(m.note, 40));
+      if (!ok) throw new Error(`Napačen vpis ${i + 1} pri izdelku ${d.name}.`);
+      const id = `u-${d.key}-${i}`;
+      if (ids.has(id)) return;
+      ids.add(id);
+      out.push({ id, date: m.date, pid: next.id, kind: m.kind, ...(m.qty != null ? { qty: m.qty } : {}), ...(m.price != null ? { price: round2(m.price) } : {}), ...(m.note ? { note: m.note.trim() } : {}) });
+      added++;
+    });
+    summary.push({ name: next.name, created, added });
+  }
+  return { products, moves: out, summary };
 }

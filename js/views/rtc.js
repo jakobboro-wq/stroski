@@ -3,7 +3,7 @@
 
 import { state, getSetting, saveSetting } from '../store.js';
 import { productOffers, productSummary, withPieceSize } from '../catalog.js';
-import { rtcLots, rtcStatus, rtcTotals } from '../rtc.js';
+import { rtcLots, rtcStatus, rtcTotals, applyImport } from '../rtc.js';
 import { purchases } from '../pantry.js';
 import { storeOf } from '../shoplist.js';
 import { STORE_NAMES } from '../deals.js';
@@ -108,13 +108,44 @@ function body({ p, s, deal }, margin) {
           <td><input class="rtc-pcs" data-line="${esc(l.id)}" inputmode="numeric" value="${l.pcs}" aria-label="Kosov za hladilnik"></td><td>${esc(money(l.cost))}</td></tr>`).join('')}
       </tbody></table><p class="muted small">Kosov 0 = nakup ni za hladilnik (npr. zase). Ime izdelka in iskalne besede urediš v 📚 Izdelki.</p>`
         : '<p class="muted small">Na slikanih računih še ni tega izdelka. Če ga ne najde, dodaj okrajšavo z računa med iskalna imena v 📚 Izdelki.</p>'}
-      ${moves.length ? `<div class="sub-label">Vpisi</div><ul class="rtc-moves">${moves.map(m => `<li><span>${esc(fmtDay(m.date))} · ${esc(KIND[m.kind])}${m.qty != null ? ` ${esc(plural(m.qty, PCS))}` : ''}${m.price ? ` · ${esc(money(m.price))}` : ''}${m.kind === 'count' && m.sold ? ` <small class="muted">(prodanih ${m.sold})</small>` : ''}${m.kind === 'in' && m.cost != null ? ` <small class="muted">(nabavna ${esc(money(m.cost))})</small>` : ''}</span>
+      ${moves.length ? `<div class="sub-label">Vpisi</div><ul class="rtc-moves">${moves.map(m => `<li><span>${esc(fmtDay(m.date))} · ${esc(KIND[m.kind])}${m.qty != null ? ` ${esc(plural(m.qty, PCS))}` : ''}${m.price ? ` · ${esc(money(m.price))}` : ''}${m.note ? ` · ${esc(m.note)}` : ''}${m.kind === 'count' && m.sold ? ` <small class="muted">(prodanih ${m.sold})</small>` : ''}${m.kind === 'in' && m.cost != null ? ` <small class="muted">(nabavna ${esc(money(m.cost))})</small>` : ''}</span>
         <button type="button" class="btn ghost small" data-del="${esc(m.id)}" aria-label="Izbriši vpis">✕</button></li>`).join('')}</ul>` : ''}
       <button type="button" class="btn ghost small danger" data-remove="${esc(p.id)}">Odstrani iz hladilnika RTC</button>
     </div>`;
 }
 
-export function renderRtc(view) {
+/** Koda za uvoz (base64url JSON) ali cela povezava z ?uvoz=. */
+function decodeImport(text) {
+  const code = String(text).trim().replace(/^.*[?&]uvoz=/, '').replace(/[^A-Za-z0-9_-]/g, '');
+  const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+}
+
+let importing = false;
+async function runImport(text) {
+  if (importing) return;
+  importing = true;
+  try {
+    let data;
+    try { data = decodeImport(text); } catch { throw new Error('Koda za uvoz ni berljiva.'); }
+    const res = applyImport(catalog(), ledger().moves, data);
+    const lines = res.summary.map(x => `${x.name}${x.created ? ' (nov izdelek)' : ''}: ${plural(x.added, ['nov vpis', 'nova vpisa', 'novi vpisi', 'novih vpisov'])}`);
+    if (!res.summary.some(x => x.added || x.created)) { toast('Ti vpisi so že uvoženi.'); return; }
+    if (!(await ask(`Uvozim v hladilnik RTC? ${lines.join(' · ')}`, { yes: 'Uvozi' }))) return;
+    await saveCatalog(res.products);
+    await saveLedger({ moves: res.moves });
+    res.summary.forEach(x => { const p = res.products.find(q => q.name === x.name); if (p) open.add(p.id); });
+    toast('Uvoženo');
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    importing = false;
+  }
+}
+
+export function renderRtc(view, params) {
+  const code = params?.get?.('uvoz');
+  if (code) { location.replace('#/rtc'); runImport(code); return; }
   const today = todayISO();
   const rerender = () => { if (location.hash.startsWith('#/rtc')) renderRtc(view); };
   const L = ledger();
@@ -123,7 +154,7 @@ export function renderRtc(view) {
   const buys = purchases(state.transactions);
   const deals = availableDeals(today, rerender);
   const list = mine.map(p => {
-    const lots = rtcLots(p, buys, { storeOf, overrides: L.overrides, moves: L.moves });
+    const lots = rtcLots(p, buys, { storeOf, overrides: L.overrides, moves: L.moves, from: p.rtcFrom ?? '' });
     return { p, s: rtcStatus(p, lots, L.moves, { margin: L.margin, today }), deal: dealNow(p, deals, today) };
   });
   const t = rtcTotals(list.map(c => c.s));
@@ -139,6 +170,9 @@ export function renderRtc(view) {
       ${others.length ? `<div class="rtc-add"><select id="rtcPick" aria-label="Izdelek iz knjižnice"><option value="">Dodaj izdelek iz knjižnice …</option>${others.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.size ? ` ${esc(p.size)}` : ''}</option>`).join('')}</select>
         <button type="button" class="btn small" id="rtcAdd">Dodaj</button></div>` : ''}
       <p class="muted small">Novega izdelka ni v seznamu? Najprej ga poišči in shrani v <a href="#/izdelki">📚 Izdelki</a> (z velikostjo kosa, npr. »43 g«, da se pakiranja preštejejo pravilno).</p>
+      <details class="rtc-import"><summary class="muted small">Uvozi vpise (koda)</summary>
+        <textarea id="rtcCode" rows="3" placeholder="Prilepi kodo ali povezavo za uvoz"></textarea>
+        <button type="button" class="btn small" id="rtcImport">Uvozi</button></details>
       <p class="muted small">1 kos = toliko, kot prodaš naenkrat: pri Kinder Buenu en paketek 43 g (2 palčki), zato je »3 x 43 g« 3 kosi.</p>
     </section>
     ${list.map(c => card(c, L.margin)).join('')}`;
@@ -149,6 +183,7 @@ export function renderRtc(view) {
     if (open.has(id)) open.delete(id); else open.add(id);
     rerender();
   }));
+  view.querySelector('#rtcImport').addEventListener('click', () => runImport(view.querySelector('#rtcCode').value));
   view.querySelector('#rtcMargin').addEventListener('change', async e => {
     const m = num(e.target.value);
     if (!(m >= 0 && m < 500)) { toast('Marža mora biti med 0 in 500 %.'); return; }

@@ -82,3 +82,24 @@ test('rtcStatus: vlaganje brez računa, več naštetih, sprememba cene, počasna
   assert.equal(slow.promo, 0.6);    // nabavna ~0,54 + 5 % → 0,60 < 0,90
   assert.deepEqual(rtcTotals([s]), { sold: 2, revenue: 1.4, profit: 0.4, stock: 5.5 }); // 10 kosov × 0,55
 });
+
+test('applyImport: najde obstoječi izdelek (tudi »bel« = »white«), doda novega, ne podvoji vpisov', async () => {
+  const { applyImport } = await import('../js/rtc.js');
+  const cat = [{ id: 'x1', name: 'Lesko', size: '', terms: ['lesko'], variant: [], not: [], links: {} },
+    { id: 'x2', name: 'Lesko bela', size: '40 g', terms: ['lesko'], variant: ['bel'], not: [], links: {} }];
+  const data = { products: [
+    { key: 'l', name: 'Lesko', size: '40 g', terms: ['lesko'], from: '2026-12-05', sell: 1.3, moves: [{ date: '2026-11-20', kind: 'buy', qty: 6, price: 1.234, note: 'Trgovina' }, { date: '2026-11-20', kind: 'in', qty: 6, price: 1.3 }, { date: '2026-12-04', kind: 'count', qty: 0 }] },
+    { key: 'lw', name: 'Lesko White', terms: ['lesko'], variant: ['white'], moves: [{ date: '2026-11-21', kind: 'buy', qty: 3, price: 0.9 }] },
+    { key: 'nov', name: 'Rezina Nova', size: '30 g', terms: ['rezina nova'], moves: [] },
+  ] };
+  const r = applyImport(cat, [], data, k => `new-${k}`);
+  assert.deepEqual(r.summary.map(x => [x.name, x.created, x.added]), [['Lesko', false, 3], ['Lesko bela', false, 1], ['Rezina Nova', true, 0]]);
+  const p1 = r.products.find(p => p.id === 'x1');
+  assert.deepEqual([p1.rtc, p1.rtcFrom, p1.sell, p1.size], [true, '2026-12-05', 1.3, '40 g']);
+  assert.equal(r.moves[0].price, 1.23);
+  assert.equal(r.moves.filter(m => m.pid === 'x2').length, 1);
+  const again = applyImport(r.products, r.moves, data, k => `new-${k}`);
+  assert.equal(again.moves.length, r.moves.length);
+  assert.throws(() => applyImport(cat, [], { products: [{ key: 'l', name: 'L', terms: ['l'], moves: [{ date: 'včeraj', kind: 'in', qty: 1, price: 1 }] }] }));
+  assert.throws(() => applyImport(cat, [], { products: [{ key: 'l', name: 'L', terms: ['l'], moves: [{ date: '2026-11-20', kind: 'in', qty: 1 }] }] }));
+});
