@@ -52,7 +52,7 @@ const SYN = Object.fromEntries(Object.entries({
 const GENERIC = new Set(`vafelj vaflji cokolada cokoladni cokoladna cokoladica ploscica ploscice desert piskot piskoti keksi bonboni
   bombon bomboni mlecna mlecni mlecno napitek pijaca pijace gazirana gazirani osvezilna sok bonbon izdelek
   energijski energijska energijsko namaz kremni rezina rezine ferrero
-  cok vaf vafl ploc
+  cok vaf vafl ploc kinder
   kos kosov kom pakiranje paket multipack pack x novo akcija original classic klasicni klasik okus z s in iz za the of and
   tus lidl hofer mercator eurospin spar`.split(/\s+/).filter(Boolean).map(w => SYN[w] ?? stem(w)));
 const canon = w => SYN[w] ?? stem(w);

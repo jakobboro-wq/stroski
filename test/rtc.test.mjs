@@ -158,3 +158,26 @@ test('rtcMatch: okrajšava »COK.« ni različica, ročni ✗ v Izdelkih velja',
   const no = { ...KB, links: { 'mine:mercator|cok.kinder bueno 3x43g': false } };
   assert.equal(rtcMatch([no], 'COK.KINDER BUENO 3X43G', 'mercator'), null);
 });
+
+test('Paket z več kosi: cena se razdeli na kose, kosi brez računa niso zastonj', async () => {
+  const { packCountOf } = await import('../js/rtc.js');
+  assert.equal(packCountOf('KINDER PINGUI 8X30G'), 8);
+  assert.equal(packCountOf('Kinder Pingui 30 g x 8'), 8);
+  assert.equal(packCountOf('PINGUI 8/1'), 8);
+  assert.equal(packCountOf('PINGUI 8 KOS'), 8);
+  assert.equal(packCountOf('MLEKO 1,5 L'), null);
+  assert.equal(piecesOf('KINDER PINGUI 8X30G', 1, ''), 8);
+  assert.equal(piecesOf('KINDER PINGUI 240G', 1, '30 g'), 8);
+  const PG = { id: 'pg', name: 'Pingui', size: '30 g', terms: ['pingui'], variant: [], not: [], links: {} };
+  const buy = purchases([rc('2026-12-09', 'Mercator d.d.', [{ name: 'KINDER PINGUI 8X30G', amount: 4.0 }])]);
+  const l = rtcLots(PG, buy, { storeOf });
+  assert.deepEqual(l.map(x => [x.pcs, x.cost]), [[8, 0.5]]);
+  // vložil 10 (2 več, kot je na računu), prodal vse po 0,80: nabavna 10 × 0,50, ne 8 × 0,50
+  const s = rtcStatus(PG, l, [
+    { id: 'a', pid: 'pg', kind: 'in', date: '2026-12-09', qty: 10, price: 0.8 },
+    { id: 'b', pid: 'pg', kind: 'count', date: '2026-12-10', qty: 0 },
+  ], { margin: 0, today: '2026-12-10' });
+  assert.equal(s.noCost, 2);
+  assert.equal(s.cogs, 5);
+  assert.equal(s.profit, 3);
+});

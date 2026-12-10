@@ -22,13 +22,22 @@ export const roundUp = (v, step = 0.1) => round2(Math.ceil(round2(v / step) - 1e
 /** Predlagana prodajna cena: nabavna + marža (%), zaokroženo navzgor na 0,10 €. */
 export const suggestPrice = (cost, margin, step = 0.1) => (cost > 0 ? roundUp(cost * (1 + (margin ?? 0) / 100), step) : null);
 
-/** Kosov v postavki računa: količina × kosov v pakiranju (»3 x 43 g« pri kosu 43 g → 3). */
+/** Število kosov v pakiranju iz imena: »8X30G«, »8 x 30 g«, »30 g x 8«, »8/1«, »8 KOS« (2–48) ali null. */
+export function packCountOf(name) {
+  const t = norm(name ?? '');
+  const m = t.match(/(?:^|[^\d.,])(\d{1,2})\s?[x*×]\s?\d/) ?? t.match(/\d\s?(?:kg|dag|g|ml|cl|dl|l)\s?[x*×]\s?(\d{1,2})\b/)
+    ?? t.match(/(?:^|\s)(\d{1,2})\s?\/\s?1\b/) ?? t.match(/(?:^|\s)(\d{1,2})\s?(?:kos|kom)\b/);
+  const k = m ? Number(m[1]) : 0;
+  return k >= 2 && k <= 48 ? k : null;
+}
+
+/** Kosov v postavki računa: količina × kosov v pakiranju (»3 x 43 g« pri kosu 43 g → 3, »8X30G« → 8). */
 export function piecesOf(name, qty, size) {
   const n = qty > 0 ? qty : 1;
   const one = packSize(size);
   const all = packSize(name);
-  if (!one || !all || one.unit !== all.unit) return n;
-  return n * Math.max(1, Math.round(all.qty / one.qty));
+  if (one && all && one.unit === all.unit) return n * Math.max(1, Math.round(all.qty / one.qty));
+  return n * (packCountOf(name) ?? 1);
 }
 
 /** Oznaka postavke z računa (za ročni popravek števila kosov ali izločitev). */
@@ -120,6 +129,8 @@ export function rtcStatus(product, lots, moves, { margin = 20, today }) {
   const fridge = []; // [{ pcs, cost, price }]
   let price = null, sold = 0, revenue = 0, cogs = 0, firstIn = null, lastCount = null, noCost = 0;
   const loads = [], counts = [];
+  // Kosi brez računa niso zastonj: za zaslužek štejejo po povprečni nabavni ceni nakupov (ocena).
+  const estCost = avgCost(lots.map(l => ({ pcs: l.pcs, cost: l.cost })));
   // Vlaganje vzame najstarejše kose doma (FIFO), ne glede na datum: račun je lahko slikan šele pozneje.
   // Če kosov sploh ni (račun ni slikan), so brez nabavne cene (noCost).
   for (const m of mine) {
@@ -129,7 +140,7 @@ export function rtcStatus(product, lots, moves, { margin = 20, today }) {
       const got = take(home, m.qty);
       const missing = got.filter(x => x.missing).reduce((s, x) => s + x.pcs, 0);
       noCost += missing;
-      for (const g of got) fridge.push({ pcs: g.pcs, cost: g.cost, price });
+      for (const g of got) fridge.push({ pcs: g.pcs, cost: g.missing ? estCost : g.cost, price });
       loads.push({ ...m, cost: avgCost(got), missing });
     } else if (m.kind === 'price' && m.price > 0) {
       price = m.price;
@@ -145,7 +156,7 @@ export function rtcStatus(product, lots, moves, { margin = 20, today }) {
           rev += x.pcs * (x.price ?? 0);
           if (x.cost != null) cg += x.pcs * x.cost;
         }
-      } else fridge.push({ pcs: -s, cost: null, price }); // naštel več, kot je bilo vpisano
+      } else fridge.push({ pcs: -s, cost: estCost, price }); // naštel več, kot je bilo vpisano
       revenue += rev;
       cogs += cg;
       counts.push({ ...m, sold: Math.max(0, s), before, revenue: round2(rev), profit: round2(rev - cg) });
