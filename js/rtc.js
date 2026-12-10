@@ -10,7 +10,7 @@
 //   buy   – nakup brez slikanega računa: qty kosov po price (€/kos)
 
 import { norm, packSize } from './products.js';
-import { productOffers, offerKey, variantKey } from './catalog.js';
+import { productOffers, offerKey, variantKey, variantOf, nameMatches, sizeFits, newProduct } from './catalog.js';
 
 const round2 = v => Math.round(v * 100) / 100;
 const DAY = 86400000;
@@ -44,18 +44,44 @@ export function rtcLots(product, purchases, { storeOf = () => null, overrides = 
     .filter(o => o.source === 'mine').map(o => o.key));
   const lots = [];
   for (const p of purchases) {
-    if (p.date < from) continue;
+    if (p.date < from || p.rtc === false) continue; // false: na računu označeno, da ni za hladilnik
+    // Na računu označeno za ta izdelek: šteje iz vsake trgovine. Označeno za drug izdelek: ne šteje.
+    const marked = p.rtc === product.id;
+    if (p.rtc && !marked) continue;
     const store = storeOf(p.store);
-    if (!store || !ok.has(`mine:${offerKey(store, p.name)}`)) continue;
+    if (!marked && (!store || !ok.has(`mine:${offerKey(store, p.name)}`))) continue;
     const id = lineId(p);
     const pcs = overrides[id] ?? piecesOf(p.name, p.qty, product.size);
     if (!(pcs > 0)) continue;
-    lots.push({ id, date: p.date, store, name: p.name, pcs, cost: round2(p.amount / pcs), paid: p.amount, src: 'receipt' });
+    lots.push({ id, date: p.date, store: store ?? p.store ?? null, name: p.name, pcs, cost: round2(p.amount / pcs), paid: p.amount, src: 'receipt' });
   }
   for (const m of moves) {
     if (m.pid === product.id && m.kind === 'buy' && m.qty > 0) lots.push({ id: m.id, date: m.date, store: null, name: m.note ?? 'ročni vnos', pcs: m.qty, cost: m.price ?? null, paid: m.price != null ? round2(m.price * m.qty) : null, src: 'buy' });
   }
   return lots.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Izdelek hladilnika RTC, ki mu ustreza ime postavke z računa (ista pravila kot v Izdelkih: ročni ✓/✗,
+ * sicer ista različica in velikost), ali null. store = trgovina (storeOf), če je znana.
+ */
+export function rtcMatch(products, name, store = null) {
+  const size = name && packSize(name);
+  const key = store ? `mine:${offerKey(store, name)}` : null;
+  return products.find(p => {
+    if (!p.rtc || !name || !nameMatches(p, name)) return false;
+    const link = key ? p.links?.[key] : undefined;
+    if (link != null) return link;
+    return (p.variant === undefined || variantOf(p.terms, name).join(' ') === variantKey(p.variant))
+      && (!size || sizeFits(packSize(p.size), size.qty, size.unit));
+  }) ?? null;
+}
+
+/** Nov izdelek za hladilnik iz postavke z računa: ime brez količine, iskalno ime = ključ postavke, velikost iz imena. */
+export function rtcNewProduct(name, key, id) {
+  const clean = name.replace(/\b\d+\s*[x*]\s*(?=\d)/gi, '').replace(/\s+/g, ' ').trim();
+  const p = newProduct(clean === clean.toUpperCase() ? clean.toLowerCase() : clean, id); // »KEKS MILKA« → »Keks milka«
+  return { ...p, terms: [key], rtc: true };
 }
 
 /** Vzame n kosov iz vrste [{ pcs, cost, ... }] (FIFO). Vrne vzete dele; manjkajoči kosi imajo cost null. */

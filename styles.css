@@ -766,12 +766,16 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .rc-items .btn { justify-self: start; }
 #rcList { display: grid; gap: 6px; }
 .rc-item { display: grid; grid-template-columns: minmax(0, 1fr) 76px 36px; grid-template-areas: "name amount del" "cat cat cat"; gap: 4px 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.rc-item:has(.rc-rtc) { grid-template-areas: "name amount del" "cat cat rtc"; }
+.rc-item .rc-rtc { grid-area: rtc; font-size: 17px; opacity: 0.35; filter: grayscale(1); border-radius: 50%; }
+.rc-item .rc-rtc[aria-pressed="true"] { opacity: 1; filter: none; background: color-mix(in srgb, #1fb6d9 22%, transparent); box-shadow: inset 0 0 0 1.5px #1fb6d9; }
 .rc-item .rc-name { grid-area: name; min-width: 0; }
 .rc-item .rc-amount { grid-area: amount; min-width: 0; text-align: right; }
 .rc-item .rc-cat { grid-area: cat; min-width: 0; }
 .rc-item .rc-del { grid-area: del; }
 @media (min-width: 600px) {
   .rc-item { grid-template-columns: minmax(0, 1fr) 84px minmax(0, 170px) 36px; grid-template-areas: "name amount cat del"; }
+  .rc-item:has(.rc-rtc) { grid-template-columns: minmax(0, 1fr) 84px minmax(0, 170px) 36px 36px; grid-template-areas: "name amount cat rtc del"; }
 }
 .rc-raw pre { max-height: 220px; overflow: auto; margin: 6px 0 0; padding: 8px; border-radius: 8px; background: var(--surface-2); font-size: 12px; white-space: pre-wrap; }
 .tx-items summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }

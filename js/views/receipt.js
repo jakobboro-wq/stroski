@@ -4,7 +4,8 @@ import { syncShopNames } from './compare.js';
 import { state, allRules, accounts, saveTransactions, addRule, getSetting, saveSetting, BASE_CURRENCY } from '../store.js';
 import { builtinRules, matchRule, FALLBACK_CATEGORY } from '../categorize.js';
 import { parseReceipt, receiptTransactions, itemKey, suggestItemCategory } from '../receipt.js';
-import { classify } from '../products.js';
+import { rtcMatch, rtcNewProduct } from '../rtc.js';
+import { classify, storeOf } from '../products.js';
 import { readReceipt, cropToContent } from '../ocr.js';
 import { isPdf, readPdfReceipt } from '../pdf.js';
 import { categoryOptions } from '../category-ui.js';
@@ -15,11 +16,15 @@ const dlg = document.getElementById('receiptDialog');
 const form = document.getElementById('receiptForm');
 const body = document.getElementById('receiptFields');
 const saveBtn = document.getElementById('receiptSave');
+let rowStore = null; // trgovina za samodejno oznako 🧊
 let current = null; // { parsed, text, guessedCategory }
 
 const fmt = v => (Number.isFinite(v) ? v.toFixed(2).replace('.', ',') : '');
 const exists = id => id && state.categories.some(c => c.id === id && c.kind === 'expense');
 const memory = () => getSetting('receipts', { items: {} });
+// Hladilnik RTC samo v glavni aplikaciji (Nakupi za punco ga nimajo).
+const rtcOn = () => !document.body.classList.contains('shop-only');
+const catalog = () => getSetting('catalog', { products: [] }).products ?? [];
 
 function lastManualAccount() {
   const manual = state.transactions.filter(t => t.source === 'manual' && t.account);
@@ -84,11 +89,13 @@ function itemRow(i) {
       <input class="rc-name" value="${esc(i.name)}" aria-label="Postavka" autocomplete="off">
       <input class="rc-amount" value="${esc(fmt(i.amount))}" inputmode="decimal" aria-label="Znesek">
       <select class="rc-cat" aria-label="Kategorija"><option value="">kot trgovina</option>${categoryOptions(i.categoryId, ['expense'])}</select>
+      ${rtcOn() ? `<button type="button" class="icon-btn rc-rtc" aria-pressed="${!!(i.name && rtcMatch(catalog(), i.name, rowStore))}" aria-label="Za hladilnik RTC" title="Za hladilnik RTC">🧊</button>` : ''}
       <button type="button" class="icon-btn rc-del" aria-label="Odstrani postavko"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>`;
 }
 
 function render(r) {
+  rowStore = storeOf(r.store ?? '');
   const list = accounts();
   if (r.account && !list.includes(r.account)) list.push(r.account);
   const nothing = !r.total && !r.items.length;
@@ -123,6 +130,7 @@ function readItems() {
     name: row.querySelector('.rc-name').value.trim(),
     amount: Math.round(parseNumber(row.querySelector('.rc-amount').value) * 100) / 100,
     categoryId: row.querySelector('.rc-cat').value || null,
+    forRtc: row.querySelector('.rc-rtc')?.getAttribute('aria-pressed') === 'true',
   }));
 }
 
@@ -144,6 +152,8 @@ function updateSum() {
 body.addEventListener('input', updateSum);
 body.addEventListener('change', updateSum);
 body.addEventListener('click', e => {
+  const fridge = e.target.closest('.rc-rtc');
+  if (fridge) fridge.setAttribute('aria-pressed', String(fridge.getAttribute('aria-pressed') !== 'true'));
   if (e.target.closest('.rc-del')) { e.target.closest('.rc-item').remove(); updateSum(); }
   if (e.target.closest('#rcAdd')) {
     document.getElementById('rcList').insertAdjacentHTML('beforeend', itemRow({ name: '', amount: NaN, categoryId: null }));
@@ -168,12 +178,32 @@ form.addEventListener('submit', async e => {
   }
   const store = f.store.value.trim();
   const storeCategoryId = f.storeCat.value;
+  // Hladilnik RTC: označena postavka gre z nabavno ceno v zalogo izdelka (nov izdelek, če ga še ni).
+  // Neoznačena, ki bi se sicer samodejno ujemala, dobi false (ni za hladilnik, npr. zase).
+  let products = catalog();
+  const added = [];
+  if (rtcOn()) {
+    for (const i of items) {
+      const match = i.name ? rtcMatch(products, i.name, storeOf(store)) : null;
+      if (i.forRtc && i.name) {
+        let p = match;
+        if (!p) {
+          p = rtcNewProduct(i.name, itemKey(i.name) || i.name.toLowerCase(), `p${Date.now().toString(36)}${added.length}`);
+          products = [...products, p];
+          added.push(p);
+        }
+        i.rtc = p.id;
+      } else if (match) i.rtc = false;
+    }
+  }
   const list = receiptTransactions({
     store, date: f.date.value || todayISO(), total, account: f.account.value, currency: BASE_CURRENCY, storeCategoryId,
-    items: items.map(i => ({ ...i, name: i.name || 'Postavka', g: classify(i.name) })),
+    items: items.map(({ forRtc, ...i }) => ({ ...i, name: i.name || 'Postavka', g: classify(i.name) })),
   }, crypto.randomUUID());
   dlg.close();
+  if (added.length) await saveSetting({ id: 'catalog', products });
   await saveTransactions(list);
+  const fridge = items.filter(i => typeof i.rtc === 'string').length;
 
   // Zapomni si kategorije postavk za naslednjič.
   const known = { ...(memory().items ?? {}) };
@@ -189,5 +219,6 @@ form.addEventListener('submit', async e => {
   // Trgovina z novo kategorijo postane pravilo (velja tudi za uvoz izpiska).
   if (store.length >= 3 && storeCategoryId !== current.guessed) await addRule(store, storeCategoryId);
 
-  toast(list.length > 1 ? `Shranjeno: ${plural(list.length, ['strošek', 'stroška', 'stroški', 'stroškov'])} po kategorijah` : 'Račun shranjen');
+  const saved = list.length > 1 ? `Shranjeno: ${plural(list.length, ['strošek', 'stroška', 'stroški', 'stroškov'])} po kategorijah` : 'Račun shranjen';
+  toast(fridge ? `${saved} · 🧊 v hladilnik RTC: ${plural(fridge, ['postavka', 'postavki', 'postavke', 'postavk'])}${added.length ? ` (novi izdelki: ${added.map(p => p.name).join(', ')})` : ''}` : saved);
 });

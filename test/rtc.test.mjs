@@ -127,3 +127,34 @@ test('rtcProfit: zaslužek po mesecih (na dan štetja), po izdelkih in še v zal
   assert.equal(r.ahead, round(3 * 0.7 - 3 * 0.6));   // 1 v hladilniku + 2 doma, vsi po 0,60
 });
 const round = v => Math.round(v * 100) / 100;
+
+test('Račun z oznako 🧊: postavka šteje iz vsake trgovine, false je ne šteje', async () => {
+  const { rtcMatch, rtcNewProduct } = await import('../js/rtc.js');
+  const tx = [
+    rc('2026-11-21', 'Trgovina Neznana', [{ name: 'LESKO REZINA 3X40G', amount: 1.8, rtc: 'p1' }, { name: 'KRUH', amount: 1.2 }]),
+    rc('2026-11-22', 'HOFER trgovina', [{ name: 'Lesko rezina 40 g', amount: 0.6, rtc: false }]),
+    rc('2026-11-23', 'Mercator d.d.', [{ name: 'LESKO REZINA 40G', amount: 0.7, rtc: 'p9' }]),
+  ];
+  const l = rtcLots(BAR, purchases(tx), { storeOf });
+  assert.deepEqual(l.map(x => [x.pcs, x.cost, x.store]), [[3, 0.6, 'Trgovina Neznana']]);
+  const list = [{ ...BAR, rtc: true }, { id: 'p2', name: 'Drugo', terms: ['lesko'], variant: ['bel'], rtc: true }];
+  assert.equal(rtcMatch(list, 'LESKO REZINA 3X40G')?.id, 'p1');
+  assert.equal(rtcMatch(list, 'LESKO BELA REZINA 40G')?.id, 'p2');
+  assert.equal(rtcMatch(list, 'KRUH'), null);
+  assert.equal(rtcMatch([BAR], 'LESKO 40G'), null); // brez oznake rtc ne velja
+  const p = rtcNewProduct('KOKOS PLOSCICA 3X25G', 'kokos ploscica', 'n1');
+  assert.equal(p.rtc, true);
+  assert.deepEqual(p.terms, ['kokos ploscica']);
+  assert.equal(p.size.toLowerCase(), '25g');
+  assert.equal(piecesOf('KOKOS PLOSCICA 3X25G', 1, p.size), 3);
+});
+
+test('rtcMatch: okrajšava »COK.« ni različica, ročni ✗ v Izdelkih velja', async () => {
+  const { rtcMatch } = await import('../js/rtc.js');
+  const KB = { id: 'k', name: 'Kinder Bueno', size: '43 g', terms: ['kinder bueno'], variant: [], rtc: true, links: {} };
+  const KW = { ...KB, id: 'w', variant: ['white'] };
+  assert.equal(rtcMatch([KB, KW], 'COK.KINDER BUENO 3X43G')?.id, 'k');
+  assert.equal(rtcMatch([KB, KW], 'COK.KINDER BUENO WHITE')?.id, 'w');
+  const no = { ...KB, links: { 'mine:mercator|cok.kinder bueno 3x43g': false } };
+  assert.equal(rtcMatch([no], 'COK.KINDER BUENO 3X43G', 'mercator'), null);
+});

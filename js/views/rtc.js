@@ -107,7 +107,7 @@ function body({ p, s, deal }, U) {
         ${s.lots.filter(l => l.src === 'receipt').map(l => `<tr><td>${esc(fmtDay(l.date))}</td><td>${esc(store(l.store))}<br><small class="muted">${esc(l.name)}</small></td>
           <td><input class="rtc-pcs" data-line="${esc(l.id)}" inputmode="numeric" value="${l.pcs}" aria-label="Kosov za hladilnik"></td><td>${esc(money(l.cost))}</td></tr>`).join('')}
       </tbody></table><p class="muted small">Kosov 0 = nakup ni za hladilnik (npr. zase). Ime izdelka in iskalne besede urediš v 📚 Izdelki.</p>`
-        : '<p class="muted small">Na slikanih računih še ni tega izdelka. Če ga ne najde, dodaj okrajšavo z računa med iskalna imena v 📚 Izdelki.</p>'}
+        : '<p class="muted small">Na slikanih računih še ni tega izdelka. Ko slikaš račun, tapni 🧊 pri postavki.</p>'}
       ${moves.length ? `<div class="sub-label">Vpisi</div><ul class="rtc-moves">${moves.map(m => `<li><span>${esc(fmtDay(m.date))} · ${esc(KIND[m.kind])}${m.qty != null ? ` ${esc(plural(m.qty, PCS))}` : ''}${m.price ? ` · ${esc(money(m.price))}` : ''}${m.note ? ` · ${esc(m.note)}` : ''}${m.kind === 'count' && m.sold ? ` <small class="muted">(prodanih ${m.sold})</small>` : ''}${m.kind === 'in' && m.cost != null ? ` <small class="muted">(nabavna ${esc(money(m.cost))})</small>` : ''}</span>
         <button type="button" class="btn ghost small" data-del="${esc(m.id)}" aria-label="Izbriši vpis">✕</button></li>`).join('')}</ul>` : ''}
       <button type="button" class="btn ghost small danger" data-remove="${esc(p.id)}">Odstrani iz hladilnika RTC</button>
@@ -188,6 +188,7 @@ export function renderRtc(view, params) {
       ${others.length ? `<div class="rtc-add"><select id="rtcPick" aria-label="Izdelek iz knjižnice"><option value="">Dodaj izdelek iz knjižnice …</option>${others.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.size ? ` ${esc(p.size)}` : ''}</option>`).join('')}</select>
         <button type="button" class="btn small" id="rtcAdd">Dodaj</button></div>` : ''}
       <details class="info"><summary>Kako deluje</summary>
+        <p>Nakupi: ko slikaš račun, pri postavki tapni 🧊. Postavka gre z nabavno ceno v zalogo (iz katerekoli trgovine); če izdelka še ni, ga doda. Postavke izdelkov, ki so že tu, so označene same – odznači, če je nakup zase.</p>
         <p>Cena za vse = povprečna nabavna cena zaloge, ki jo še imaš (doma in v hladilniku), zaokroženo navzgor na 0,10 €. Ko kupiš ceneje ali dražje, se premakne sama.</p>
         <p>Prodano se izračuna iz štetij: vloženo − preštetih kosov. Nabavna cena gre po vrstnem redu nakupov (najprej najstarejši kosi).</p>
         <p>1 kos = toliko, kot prodaš naenkrat: pri Kinder Buenu en paketek 43 g (2 palčki), zato je »3 x 43 g« 3 kosi.</p>

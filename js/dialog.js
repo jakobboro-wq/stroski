@@ -108,7 +108,7 @@ export function openTxDialog(tx = null) {
   const itemsBox = document.getElementById('txItems');
   itemsBox.hidden = !tx?.items?.length;
   itemsBox.innerHTML = tx?.items?.length
-    ? `<summary>🧾 ${plural(tx.items.length, ['postavka', 'postavki', 'postavke', 'postavk'])} z računa</summary><ul>${tx.items.map(i => `<li><span>${esc(i.name)}</span><span>${esc(money(i.amount))}</span></li>`).join('')}</ul>`
+    ? `<summary>🧾 ${plural(tx.items.length, ['postavka', 'postavki', 'postavke', 'postavk'])} z računa</summary><ul>${tx.items.map(i => `<li><span>${esc(i.name)}${typeof i.rtc === 'string' ? ' 🧊' : ''}</span><span>${esc(money(i.amount))}</span></li>`).join('')}</ul>`
     : '';
   const foreign = tx && tx.currency !== BASE_CURRENCY;
   document.getElementById('txCurrency').textContent = foreign ? tx.currency : '€';

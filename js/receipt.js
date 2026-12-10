@@ -269,6 +269,7 @@ function itemRecord(i) {
   if (i.qty > 1) r.qty = i.qty;
   if (i.kg) r.kg = i.kg;
   if (i.disc > 0) r.disc = i.disc;
+  if (typeof i.rtc === 'string' || i.rtc === false) r.rtc = i.rtc; // hladilnik RTC: id izdelka ali false (ni za hladilnik)
   return Object.fromEntries(Object.entries(r).filter(([, v]) => v != null));
 }
 

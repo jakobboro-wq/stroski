@@ -42,12 +42,13 @@ export function purchases(transactions) {
   const grocery = new Map([...receipts].map(([id, parts]) => [id, isGroceryReceipt(parts)]));
   for (const t of transactions) {
     if (t.source !== 'receipt' || !t.items?.length || !t.date) continue;
-    if (!(t.receiptId ? grocery.get(t.receiptId) : isGroceryReceipt([t]))) continue;
+    const isGrocery = t.receiptId ? grocery.get(t.receiptId) : isGroceryReceipt([t]);
     for (const i of t.items) {
+      if (!isGrocery && typeof i.rtc !== 'string') continue; // postavka za hladilnik RTC šteje iz vsake trgovine
       const key = itemKey(i.name);
       if (!key || !(i.amount > 0)) continue;
       const qty = i.qty > 1 ? i.qty : 1;
-      out.push({ key, name: i.name, date: t.date, store: t.description ?? '', amount: i.amount, qty, kg: i.kg ?? null, disc: i.disc ?? 0, g: i.g ?? classify(i.name), unit: round2(i.amount / qty) });
+      out.push({ key, name: i.name, date: t.date, store: t.description ?? '', amount: i.amount, qty, kg: i.kg ?? null, disc: i.disc ?? 0, g: i.g ?? classify(i.name), unit: round2(i.amount / qty), ...(i.rtc != null ? { rtc: i.rtc } : {}) });
     }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
