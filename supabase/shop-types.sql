@@ -22,7 +22,8 @@ drop policy if exists "own items" on public.shop_items;
 create policy "own items" on public.shop_items for all to authenticated
   using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
--- Rezultat razvrščanja: { types: { id: { name, g, basis, terms, not } }, items: { key: { t, q?, u? } }, note, at }.
+-- Rezultat razvrščanja: { types: { id: { name, g, basis, terms, not } }, items: { key: { t, q?, u?, p?, k? } }, note, at }.
+-- p = id izdelka iz shop_catalog (ali null), k = kosov v enem pakiranju (za hladilnik RTC).
 create table if not exists public.shop_types (
   user_id uuid primary key references auth.users on delete cascade,
   data jsonb not null,
@@ -31,6 +32,18 @@ create table if not exists public.shop_types (
 alter table public.shop_types enable row level security;
 drop policy if exists "own types" on public.shop_types;
 create policy "own types" on public.shop_types for select to authenticated using ((select auth.uid()) = user_id);
+
+-- Tvoji izdelki iz knjižnice (Izdelki): samo id, ime, velikost, iskalna imena in oznaka RTC – brez cen.
+-- Opravilo vsako ime z računa poveže z izdelkom (items[key].p) in določi kose v paketu (items[key].k).
+create table if not exists public.shop_catalog (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  data jsonb not null,        -- { products: [{ id, name, size, terms, variant, rtc }] }
+  updated_at timestamptz not null default now()
+);
+alter table public.shop_catalog enable row level security;
+drop policy if exists "own catalog" on public.shop_catalog;
+create policy "own catalog" on public.shop_catalog for all to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
@@ -55,7 +68,8 @@ begin
     select jsonb_agg(jsonb_build_object(
       'user_id', u.user_id,
       'items', (select jsonb_agg(jsonb_build_object('key', i.key, 'name', i.name, 'g', i.g) order by i.key) from shop_items i where i.user_id = u.user_id),
-      'data', (select t.data from shop_types t where t.user_id = u.user_id)))
+      'data', (select t.data from shop_types t where t.user_id = u.user_id),
+      'catalog', (select c.data -> 'products' from shop_catalog c where c.user_id = u.user_id)))
     from (select distinct user_id from shop_items) u), '[]'::jsonb);
 end $$;
 

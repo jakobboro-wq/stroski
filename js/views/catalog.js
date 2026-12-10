@@ -7,6 +7,7 @@ import { purchases } from '../pantry.js';
 import { storeOf } from '../shoplist.js';
 import { STORE_NAMES } from '../deals.js';
 import { availableDeals, dealsStatus } from './deals.js';
+import { shopLinks } from './compare.js';
 import { shopHeader, bindShopHeader } from './shop-nav.js';
 import { esc, money, plural, todayISO, toast, ask } from '../ui.js';
 import { pushState, enablePush, syncAlert } from './push.js';
@@ -39,6 +40,7 @@ function sources(today, rerender) {
     index: loadIndex(rerender).rows,
     purchases: purchases(state.transactions),
     storeOf,
+    assigned: shopLinks(),
   };
 }
 

@@ -46,10 +46,12 @@ export const lineId = p => `${p.date}|${norm(p.name)}|${p.amount}`;
 /**
  * Nakupi izdelka kot serije (loti): z računov (ista pravila kot v Izdelkih: zavrnjena ali druga različica
  * ne štejejo) in ročni nakupi. overrides: { [lineId]: kosov } (0 = ne šteje za hladilnik).
+ * assigned: odločitve Claude v oblaku { [itemKey]: { p: id izdelka | null, k?: kosov v pakiranju } }.
+ * Prednost: 🧊 na računu > ročni popravek kosov > ročni ✓/✗ v Izdelkih > Claude v oblaku > pravila imena.
  * Vrne [{ id, date, store, name, pcs, cost (€/kos, plačano s popusti), src: 'receipt' | 'buy' }] po datumu.
  */
-export function rtcLots(product, purchases, { storeOf = () => null, overrides = {}, moves = [], from = '' } = {}) {
-  const ok = new Set(productOffers(product, { purchases, storeOf }, '9999-12-31')
+export function rtcLots(product, purchases, { storeOf = () => null, overrides = {}, moves = [], from = '', assigned = {} } = {}) {
+  const ok = new Set(productOffers(product, { purchases, storeOf, assigned }, '9999-12-31')
     .filter(o => o.source === 'mine').map(o => o.key));
   const lots = [];
   for (const p of purchases) {
@@ -58,9 +60,13 @@ export function rtcLots(product, purchases, { storeOf = () => null, overrides = 
     const marked = p.rtc === product.id;
     if (p.rtc && !marked) continue;
     const store = storeOf(p.store);
-    if (!marked && (!store || !ok.has(`mine:${offerKey(store, p.name)}`))) continue;
+    const a = assigned[p.key];
+    // Trgovina, ki je aplikacija ne pozna (npr. Ipertosano): šteje, če jo je Claude v oblaku pripisal temu izdelku.
+    const byAgent = !store && a?.p === product.id && product.links?.[`mine:${offerKey(p.store, p.name)}`] !== false;
+    if (!marked && !byAgent && (!store || !ok.has(`mine:${offerKey(store, p.name)}`))) continue;
     const id = lineId(p);
-    const pcs = overrides[id] ?? piecesOf(p.name, p.qty, product.size);
+    const own = a?.p === product.id && a.k > 0 ? (p.qty > 0 ? p.qty : 1) * a.k : null;
+    const pcs = overrides[id] ?? own ?? piecesOf(p.name, p.qty, product.size);
     if (!(pcs > 0)) continue;
     lots.push({ id, date: p.date, store: store ?? p.store ?? null, name: p.name, pcs, cost: round2(p.amount / pcs), paid: p.amount, src: 'receipt' });
   }

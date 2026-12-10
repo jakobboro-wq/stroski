@@ -2,6 +2,7 @@
 //
 //   node scraper/razvrsti.mjs prenesi            → /tmp/razvrsti/jobs.json (imena izdelkov + dosedanja razvrstitev)
 //   node scraper/razvrsti.mjs akcije <out.json>  → za vsako vrsto iz out.json izpiše, katere današnje akcije ujame
+//   node scraper/razvrsti.mjs izdelki [out.json] → tvoji izdelki in imena z računov, ki so jim pripisana (p) ali se jim ujemajo
 //   node scraper/razvrsti.mjs shrani <out.json>  → združi spremembo z dosedanjo razvrstitvijo, preveri in zapiše
 //
 // Ključ (glava x-agent-secret) doda posrednik okolja; skripta ga ne vidi. Izpisuje samo števila in imena izdelkov,
@@ -35,7 +36,8 @@ if (cmd === 'prenesi') {
   for (const [n, j] of jobs.entries()) {
     const known = j.data?.items ?? {};
     const fresh = (j.items ?? []).filter(i => !(i.key in known)).length;
-    console.log(`uporabnik ${n + 1}: ${j.items?.length ?? 0} izdelkov, novih ${fresh}, vrst ${Object.keys(j.data?.types ?? {}).length}`);
+    const linked = Object.values(j.data?.items ?? {}).filter(i => i && 'p' in i).length;
+    console.log(`uporabnik ${n + 1}: ${j.items?.length ?? 0} imen, novih ${fresh}, vrst ${Object.keys(j.data?.types ?? {}).length}, tvojih izdelkov ${j.catalog?.length ?? 0} (RTC ${(j.catalog ?? []).filter(p => p.rtc).length}), imen s povezavo ${linked}`);
   }
   console.log(`zapisano: ${DIR}/jobs.json`);
 } else if (cmd === 'akcije') {
@@ -55,6 +57,23 @@ if (cmd === 'prenesi') {
     }
     if (!jobs.some(j => j.user_id === d.user_id)) console.log('neznan uporabnik v out.json');
   }
+} else if (cmd === 'izdelki') {
+  // Tvoji izdelki (catalog) in imena z računov: katera so povezana (p), katera se jim samo po besedah ujemajo.
+  const jobs = JSON.parse(await readFile(`${DIR}/jobs.json`, 'utf8'));
+  const out = file ? JSON.parse(await readFile(file, 'utf8')) : [];
+  for (const [n, j] of jobs.entries()) {
+    const delta = out.find(d => d.user_id === j.user_id)?.items ?? {};
+    const items = { ...(j.data?.items ?? {}), ...delta };
+    console.log(`
+uporabnik ${n + 1}`);
+    for (const p of j.catalog ?? []) {
+      const linked = j.items.filter(i => items[i.key]?.p === p.id);
+      const words = j.items.filter(i => !linked.includes(i) && nameMatches(p, i.name) && !('p' in (items[i.key] ?? {})));
+      console.log(`${p.id} ${p.name}${p.size ? ` (${p.size})` : ''}${p.rtc ? ' [RTC]' : ''}`);
+      for (const i of linked) console.log(`  = ${i.name}${items[i.key].k ? `  k ${items[i.key].k}` : ''}`);
+      for (const i of words) console.log(`  ? ${i.name}  (ujema se po besedah, brez p)`);
+    }
+  }
 } else if (cmd === 'shrani') {
   // out.json: [{ user_id, types: {nove/spremenjene}, items: {nove/spremenjene}, note }] – samo sprememba.
   const out = JSON.parse(await readFile(file, 'utf8'));
@@ -66,7 +85,8 @@ if (cmd === 'prenesi') {
     if (!job) { bad++; console.log('neznan uporabnik'); continue; }
     const keys = new Set(job.items.map(i => i.key));
     const data = mergeTypes(job.data, d, keys);
-    const err = validateTypes(data, keys);
+    const err = validateTypes(data, keys, job.catalog ? new Set(job.catalog.map(p => p.id)) : null);
+    if (!job.catalog && Object.values(d.items ?? {}).some(i => i?.p != null)) err.push('p brez catalog (uporabnik še ni poslal izdelkov)');
     const missing = job.items.filter(i => !(i.key in data.items)).length;
     if (missing) err.push(`${missing} izdelkov še ni razvrščenih (vsak key mora biti v items, tudi t: null)`);
     if (err.length) { bad++; console.log(['napake:', ...err.slice(0, 30)].join('\n  ')); }
@@ -78,6 +98,6 @@ if (cmd === 'prenesi') {
     console.log(`shranjeno: ${Object.keys(m.data.types).length} vrst (spremenjenih ${m.newTypes}), ${Object.keys(m.data.items).length} izdelkov (spremenjenih ${m.fresh})`);
   }
 } else {
-  console.log('uporaba: node scraper/razvrsti.mjs prenesi | akcije <out.json> | shrani <out.json>');
+  console.log('uporaba: node scraper/razvrsti.mjs prenesi | akcije <out.json> | izdelki [out.json] | shrani <out.json>');
   process.exit(1);
 }

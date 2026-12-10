@@ -1,11 +1,11 @@
 // Nakupi → Cene: isti izdelek iz različnih trgovin (vrste izdelkov), cena na kg, l ali kos in današnje akcije.
-// Razvrstitev pripravi sobotno opravilo Claude v oblaku (Supabase shop_types); aplikacija mu pošlje samo imena
-// izdelkov z računov (shop_items), cene in primerjava ostanejo na napravi.
+// Razvrstitev pripravi večerno opravilo Claude v oblaku (Supabase shop_types); aplikacija mu pošlje samo imena
+// izdelkov z računov (shop_items) in tvoje izdelke iz knjižnice (shop_catalog), cene in primerjava ostanejo na napravi.
 
 import { state, getSetting, saveSetting } from '../store.js';
 import * as cloud from '../cloud.js';
 import { purchases } from '../pantry.js';
-import { compareTypes, newItemNames } from '../shoptypes.js';
+import { compareTypes, newItemNames, productLinks, catalogForCloud } from '../shoptypes.js';
 import { storeOf } from '../shoplist.js';
 import { STORE_NAMES, isCurrent } from '../deals.js';
 import { GROUP } from '../products.js';
@@ -22,10 +22,40 @@ const per = basis => (basis === 'kos' ? '/kos' : `/${basis}`);
 
 let types = (() => { try { return JSON.parse(localStorage.getItem(TYPES_KEY)); } catch { return null; } })();
 let status = { busy: false, error: null, loaded: false };
+
+/** Odločitve Claude v oblaku, katero ime z računa je kateri tvoj izdelek (zadnje naložene): { [itemKey]: { p, k } }. */
+export const shopLinks = () => productLinks(types);
+
+/** V ozadju osveži razvrstitev (npr. ob odprtju RTC); onChange, če je prišla nova. */
+let lastRefresh = 0;
+export async function refreshShopTypes(onChange) {
+  if (!cloud.currentUser() || !optedIn() || Date.now() - lastRefresh < 10 * 60000) return;
+  lastRefresh = Date.now();
+  try {
+    await syncShopNames();
+    const next = await cloud.getShopTypes();
+    if (JSON.stringify(next) === JSON.stringify(types)) return;
+    types = next;
+    try { localStorage.setItem(TYPES_KEY, JSON.stringify(types)); } catch { /* ni nujno */ }
+    onChange?.();
+  } catch (err) { console.warn('Razvrstitev izdelkov', err); }
+}
+
+const CATALOG_SENT = 'shop-catalog-sent';
+/** Pošlje izdelke iz knjižnice, če so se spremenili (brez cen). Napaka (npr. tabela še ni nameščena) ne ustavi imen. */
+async function syncCatalog() {
+  const list = catalogForCloud(getSetting('catalog', { products: [] }).products);
+  const sig = JSON.stringify(list);
+  try { if (localStorage.getItem(CATALOG_SENT) === sig) return; } catch { /* ni nujno */ }
+  try {
+    await cloud.saveShopCatalog(list);
+    try { localStorage.setItem(CATALOG_SENT, sig); } catch { /* ni nujno */ }
+  } catch (err) { console.warn('Izdelki za razvrščanje', err); }
+}
 const open = new Set();
 
 /**
- * Pošlje imena novih izdelkov z računov iz trgovin z živili (za sobotno razvrščanje) in odstrani imena,
+ * Pošlje imena novih izdelkov z računov iz trgovin z živili (za večerno razvrščanje) in tvoje izdelke ter odstrani imena,
  * ki niso več med nakupi (račun iz restavracije, izbrisan račun). Kliče se ob shranjenem računu in ob odprtju Cen.
  */
 export async function syncShopNames() {
@@ -37,6 +67,7 @@ export async function syncShopNames() {
   const keep = new Set(list.map(p => p.key));
   const gone = [...known].filter(k => !keep.has(k));
   if (gone.length) await cloud.deleteShopItems(gone);
+  await syncCatalog();
   return fresh.length;
 }
 
@@ -98,11 +129,11 @@ export function renderCompare(view) {
     ${shopHeader('cene')}
     ${!signedIn ? '<p class="muted">Za primerjavo med trgovinami se prijavi (nastavitve → Sinhronizacija).</p>' : ''}
     ${signedIn ? `<label class="cmp-opt"><input type="checkbox" id="cmpOpt"${on ? ' checked' : ''}>
-      <span>Razvrščaj moje izdelke vsako soboto<br><small class="muted">Claude v oblaku dobi samo imena izdelkov z računov (npr. »PISC.FILE 500G«) in jih združi v vrste. Cene, datumi in trgovine ostanejo šifrirani na napravi.</small></span></label>` : ''}
+      <span>Razvrščaj moje izdelke vsak večer<br><small class="muted">Claude v oblaku dobi samo imena izdelkov z računov (npr. »PISC.FILE 500G«) in imena tvojih izdelkov iz Izdelkov. Združi jih v vrste in pove, katero ime je kateri tvoj izdelek in koliko kosov je v paketu. Cene, datumi in trgovine ostanejo šifrirani na napravi.</small></span></label>` : ''}
     ${status.error ? `<p class="bad small">${esc(status.error)}</p>` : ''}
     ${types?.note ? `<p class="small">🗂️ ${esc(types.note)} <span class="muted">(${esc(fmtDay(String(types.at ?? types.updatedAt).slice(0, 10)))})</span></p>` : ''}
-    ${list.length ? list.map(row).join('') : signedIn && on && !status.busy ? `<p class="muted">${types ? 'Še ni razvrščenih nakupov.' : 'Izdelki z računov še niso razvrščeni. Razvrstijo se vsako soboto zjutraj.'}</p>` : ''}
-    ${unsorted ? `<p class="muted small">${unsorted} nakupov še čaka na sobotno razvrščanje.</p>` : ''}
+    ${list.length ? list.map(row).join('') : signedIn && on && !status.busy ? `<p class="muted">${types ? 'Še ni razvrščenih nakupov.' : 'Izdelki z računov še niso razvrščeni. Razvrstijo se vsak večer.'}</p>` : ''}
+    ${unsorted ? `<p class="muted small">${unsorted} nakupov še čaka na večerno razvrščanje.</p>` : ''}
     ${status.busy ? '<p class="muted small">Osvežujem …</p>' : ''}`;
 
   view.querySelectorAll('.cmp-head').forEach(b => b.addEventListener('click', () => {

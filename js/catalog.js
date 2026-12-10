@@ -118,9 +118,9 @@ function qtyOf(price, up, uu, ...texts) {
  * druga različica ali velikost); 'no' in 'off' sta vrnjena samo z withRejected.
  * Vsaka ponudba ima tudi variant (ključ različice) in fits (velikost se ujema).
  * product.variant === undefined: brez samodejnega izločanja (za iskanje, ki ponudbe šele razvrsti v skupine).
- * sources: { deals, index (indexRows), purchases (pantry.purchases), storeOf }
+ * sources: { deals, index (indexRows), purchases (pantry.purchases), storeOf, assigned (shoptypes.productLinks: ime z računa → izdelek) }
  */
-export function productOffers(product, { deals = [], index = [], purchases = [], storeOf = () => null }, today, { withRejected = false } = {}) {
+export function productOffers(product, { deals = [], index = [], purchases = [], storeOf = () => null, assigned = {} }, today, { withRejected = false } = {}) {
   const links = product.links ?? {};
   const want = product.variant === undefined ? null : variantKey(product.variant);
   const size = packSize(product.size);
@@ -129,7 +129,9 @@ export function productOffers(product, { deals = [], index = [], purchases = [],
   const push = o => {
     o.variant = variantOf(product.terms, o.n).join(' ');
     o.fits = sizeFits(size, o.qty, o.uu);
-    o.status = links[o.key] === true ? 'yes' : links[o.key] === false ? 'no' : want == null || (o.variant === want && o.fits) ? 'auto' : 'off';
+    // Prednost: ročni ✓/✗, potem odločitev Claude v oblaku (o.agent), potem pravilo različice in velikosti.
+    o.status = links[o.key] === true ? 'yes' : links[o.key] === false ? 'no' : o.agent === true ? 'auto' : o.agent === false ? 'off'
+      : want == null || (o.variant === want && o.fits) ? 'auto' : 'off';
     if (withRejected || o.status === 'yes' || o.status === 'auto') out.push(o);
   };
   const hist = new Map();
@@ -164,15 +166,18 @@ export function productOffers(product, { deals = [], index = [], purchases = [],
   const mine = new Map();
   for (const p of purchases) {
     const store = storeOf(p.store);
-    if (!store || !nameMatches(product, p.name)) continue;
+    if (!store) continue;
     const key = `mine:${offerKey(store, p.name)}`;
+    const a = assigned[p.key];
+    const agent = a && 'p' in a ? a.p === product.id : null; // ime z računa pripada temu izdelku (true) ali drugemu/nobenemu (false)
+    if (!(agent ?? nameMatches(product, p.name)) && links[key] !== true) continue;
     const prev = mine.get(key);
-    if (!prev || p.date >= prev.date) mine.set(key, { ...p, store, lo: Math.min(p.unit, prev?.lo ?? Infinity) });
+    if (!prev || p.date >= prev.date) mine.set(key, { ...p, store, agent, lo: Math.min(p.unit, prev?.lo ?? Infinity) });
     else prev.lo = Math.min(prev.lo, p.unit);
   }
   for (const [key, p] of mine) {
     const sz = p.kg ? { qty: p.kg / p.qty, unit: 'kg' } : packSize(p.name);
-    push({ key, s: p.store, n: p.name, source: 'mine', price: p.unit, qty: sz?.qty ?? null, uu: sz?.unit ?? null, date: p.date, lo: p.lo });
+    push({ key, s: p.store, n: p.name, source: 'mine', price: p.unit, qty: sz?.qty ?? null, uu: sz?.unit ?? null, date: p.date, lo: p.lo, agent: p.agent });
   }
   return out;
 }

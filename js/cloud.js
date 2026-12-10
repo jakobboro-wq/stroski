@@ -208,7 +208,7 @@ export async function deleteDealAlert(productId) {
 }
 
 // ---------- Vrste izdelkov (supabase/shop-types.sql) ----------
-// Samo imena izdelkov z računov (brez cen, datumov in trgovin) za sobotno razvrščanje.
+// Samo imena izdelkov z računov (brez cen, datumov in trgovin) in tvoji izdelki iz knjižnice za večerno razvrščanje.
 
 async function shopRequest(path, opts) {
   try { return await request(path, opts); } catch (err) { throw missingTable(err) ? fail('Vrste izdelkov še niso nameščene (v Supabase zaženi supabase/shop-types.sql).', { name: 'NoShopTypes' }) : err; }
@@ -230,7 +230,16 @@ export async function saveShopItems(items) {
   }
 }
 
-/** Razvrstitev iz sobotnega opravila ali null. */
+/** Tvoji izdelki iz knjižnice (samo za prepoznavanje: id, ime, velikost, iskalna imena, oznaka RTC). */
+export async function saveShopCatalog(products) {
+  await shopRequest('/rest/v1/shop_catalog?on_conflict=user_id', {
+    method: 'POST',
+    body: { user_id: session.user.id, data: { products }, updated_at: new Date().toISOString() },
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+  });
+}
+
+/** Razvrstitev iz večernega opravila ali null. */
 export async function getShopTypes() {
   const rows = await shopRequest('/rest/v1/shop_types?select=data,updated_at', {});
   return rows?.[0] ? { ...rows[0].data, updatedAt: rows[0].updated_at } : null;

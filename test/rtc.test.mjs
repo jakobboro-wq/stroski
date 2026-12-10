@@ -181,3 +181,22 @@ test('Paket z več kosi: cena se razdeli na kose, kosi brez računa niso zastonj
   assert.equal(s.cogs, 5);
   assert.equal(s.profit, 3);
 });
+
+test('Claude v oblaku: ime z računa pripisano izdelku (p) in kosi v paketu (k)', async () => {
+  const { productLinks, validateTypes } = await import('../js/shoptypes.js');
+  const PG = { id: 'pg', name: 'Pingui', size: '30 g', terms: ['pingui'], variant: [], not: [], links: {} };
+  const buy = purchases([
+    rc('2026-12-09', 'Ipertosano', [{ name: 'PING. KIND. 4+4', amount: 4.0 }]),          // neznana trgovina, ime brez »pingui«
+    rc('2026-12-09', 'Mercator d.d.', [{ name: 'KINDER PINGUI COKO 8X30G', amount: 4.8 }]), // druga različica po Claudu
+  ]);
+  const data = { types: {}, items: { 'ping kind': { t: null, p: 'pg', k: 8 }, 'kinder pingui coko': { t: null, p: null } } };
+  assert.deepEqual(validateTypes(data, null, new Set(['pg'])), []);
+  assert.equal(validateTypes({ types: {}, items: { x: { t: null, p: 'zz', k: 0 } } }, null, new Set(['pg'])).length, 2);
+  const assigned = productLinks(data);
+  const l = rtcLots(PG, buy, { storeOf, assigned });
+  assert.deepEqual(l.map(x => [x.pcs, x.cost]), [[8, 0.5]]);
+  assert.equal(rtcLots(PG, buy, { storeOf }).length, 1); // brez Clauda ujame le »pingui« iz Mercatorja
+  // ročni ✗ v Izdelkih ima prednost pred Claudom
+  const no = { ...PG, links: { 'mine:Ipertosano|ping. kind. 4+4': false } };
+  assert.equal(rtcLots(no, buy, { storeOf, assigned }).length, 0);
+});

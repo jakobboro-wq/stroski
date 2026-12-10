@@ -8,6 +8,7 @@ import { purchases } from '../pantry.js';
 import { storeOf } from '../shoplist.js';
 import { STORE_NAMES } from '../deals.js';
 import { availableDeals } from './deals.js';
+import { shopLinks, refreshShopTypes } from './compare.js';
 import { shopHeader, bindShopHeader } from './shop-nav.js';
 import { esc, money, signedMoney, monthLabel, plural, todayISO, toast, ask } from '../ui.js';
 import { moneySplit } from '../theme.js';
@@ -169,10 +170,12 @@ export function renderRtc(view, params) {
   const mine = all.filter(p => p.rtc);
   const buys = purchases(state.transactions);
   const deals = availableDeals(today, rerender);
+  refreshShopTypes(rerender); // odločitve Claude v oblaku (katero ime z računa je kateri izdelek), v ozadju
+  const assigned = shopLinks();
   const list = mine.map(p => {
     // Velikost kosa: iz izdelka, sicer iz ponudb (»Pingui 30 g«), da se paket razdeli na kose.
-    const sized = p.size ? p : withPieceSize(p, productOffers(p, { deals, purchases: buys, storeOf }, today));
-    const lots = rtcLots(sized, buys, { storeOf, overrides: L.overrides, moves: L.moves, from: p.rtcFrom ?? '' });
+    const sized = p.size ? p : withPieceSize(p, productOffers(p, { deals, purchases: buys, storeOf, assigned }, today));
+    const lots = rtcLots(sized, buys, { storeOf, assigned, overrides: L.overrides, moves: L.moves, from: p.rtcFrom ?? '' });
     const s = rtcStatus(sized, lots, L.moves, { margin: 0, today });
     return { p: sized, s, deal: dealNow(p, deals, today), tip: suggestOf(s) };
   });

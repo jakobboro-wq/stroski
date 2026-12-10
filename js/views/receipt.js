@@ -1,6 +1,6 @@
 // Slikan račun: branje na napravi, pregled postavk in shranjevanje po kategorijah.
 
-import { syncShopNames } from './compare.js';
+import { syncShopNames, shopLinks } from './compare.js';
 import { state, allRules, accounts, saveTransactions, addRule, getSetting, saveSetting, BASE_CURRENCY } from '../store.js';
 import { builtinRules, matchRule, FALLBACK_CATEGORY } from '../categorize.js';
 import { parseReceipt, receiptTransactions, itemKey, suggestItemCategory } from '../receipt.js';
@@ -25,6 +25,12 @@ const memory = () => getSetting('receipts', { items: {} });
 // Hladilnik RTC samo v glavni aplikaciji (Nakupi za punco ga nimajo).
 const rtcOn = () => !document.body.classList.contains('shop-only');
 const catalog = () => getSetting('catalog', { products: [] }).products ?? [];
+/** Izdelek hladilnika za postavko: odločitev Claude v oblaku za to ime, sicer pravila imena. */
+function fridgeProduct(products, name, store) {
+  const a = shopLinks()[itemKey(name)];
+  if (a && 'p' in a) return products.find(p => p.id === a.p && p.rtc) ?? null;
+  return rtcMatch(products, name, store);
+}
 
 function lastManualAccount() {
   const manual = state.transactions.filter(t => t.source === 'manual' && t.account);
@@ -89,7 +95,7 @@ function itemRow(i) {
       <input class="rc-name" value="${esc(i.name)}" aria-label="Postavka" autocomplete="off">
       <input class="rc-amount" value="${esc(fmt(i.amount))}" inputmode="decimal" aria-label="Znesek">
       <select class="rc-cat" aria-label="Kategorija"><option value="">kot trgovina</option>${categoryOptions(i.categoryId, ['expense'])}</select>
-      ${rtcOn() ? `<button type="button" class="icon-btn rc-rtc" aria-pressed="${!!(i.name && rtcMatch(catalog(), i.name, rowStore))}" aria-label="Za hladilnik RTC" title="Za hladilnik RTC">🧊</button>` : ''}
+      ${rtcOn() ? `<button type="button" class="icon-btn rc-rtc" aria-pressed="${!!(i.name && fridgeProduct(catalog(), i.name, rowStore))}" aria-label="Za hladilnik RTC" title="Za hladilnik RTC">🧊</button>` : ''}
       <button type="button" class="icon-btn rc-del" aria-label="Odstrani postavko"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>`;
 }
@@ -184,7 +190,7 @@ form.addEventListener('submit', async e => {
   const added = [];
   if (rtcOn()) {
     for (const i of items) {
-      const match = i.name ? rtcMatch(products, i.name, storeOf(store)) : null;
+      const match = i.name ? fridgeProduct(products, i.name, storeOf(store)) : null;
       if (i.forRtc && i.name) {
         let p = match;
         if (!p) {

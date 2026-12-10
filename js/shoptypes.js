@@ -1,11 +1,13 @@
 // Vrste izdelkov (npr. »piščančji file«): enak izdelek iz različnih trgovin na enem mestu, s ceno na kg, l ali kos.
-// Razvrstitev (katero ime z računa je katera vrsta) pripravi sobotno opravilo Claude v oblaku (scraper/razvrsti.mjs)
+// Razvrstitev (katero ime z računa je katera vrsta) pripravi večerno opravilo Claude v oblaku (scraper/razvrsti.mjs)
 // in jo shrani v Supabase shop_types. Primerjavo cen izračuna aplikacija sama iz šifriranih nakupov.
 // Brez brskalnika, da se da preizkusiti.
 //
 // Oblika razvrstitve: { types: { id: { name, g, basis: 'kg'|'l'|'kos', terms: [...], not?: [...] } },
-//                       items: { itemKey: { t: id | null, q?: število, u?: 'kg'|'l'|'kos' } }, note?, at? }
+//                       items: { itemKey: { t: id | null, q?: število, u?: 'kg'|'l'|'kos', p?: id izdelka | null, k?: kosov } }, note?, at? }
 // q/u pri izdelku: velikost pakiranja, če je ni v imenu (npr. jajca: q 10, u kos).
+// p/k: kateremu tvojemu izdelku iz knjižnice (Izdelki) pripada ime z računa (null = nobenemu) in koliko kosov za
+// prodajo je v enem pakiranju (Kinder Pingui 8 x 30 g → 8). Uporablja ga hladilnik RTC.
 
 import { packSize } from './products.js';
 import { nameMatches } from './catalog.js';
@@ -14,8 +16,8 @@ const round2 = v => Math.round(v * 100) / 100;
 const BASIS = new Set(['kg', 'l', 'kos']);
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** Preveri razvrstitev; `keys` = ključi izdelkov z računov. Vrne seznam napak (prazen = v redu). */
-export function validateTypes(data, keys = null) {
+/** Preveri razvrstitev; `keys` = ključi izdelkov z računov, `products` = id-ji izdelkov iz knjižnice. Vrne seznam napak (prazen = v redu). */
+export function validateTypes(data, keys = null, products = null) {
   const err = [];
   if (!data || typeof data.types !== 'object' || typeof data.items !== 'object' || !data.types || !data.items) return ['manjka types ali items'];
   for (const [id, t] of Object.entries(data.types)) {
@@ -30,6 +32,8 @@ export function validateTypes(data, keys = null) {
     if (i?.t != null && !data.types[i.t]) err.push(`izdelek »${key}«: neznana vrsta ${i.t}`);
     if (i?.q != null && !(i.q > 0)) err.push(`izdelek »${key}«: q mora biti pozitivno število`);
     if (i?.u != null && !BASIS.has(i.u)) err.push(`izdelek »${key}«: u mora biti kg, l ali kos`);
+    if (i?.p != null && (typeof i.p !== 'string' || (products && !products.has(i.p)))) err.push(`izdelek »${key}«: p mora biti id izdelka iz catalog ali null`);
+    if (i?.k != null && !(Number.isInteger(i.k) && i.k >= 1 && i.k <= 100)) err.push(`izdelek »${key}«: k mora biti celo število 1–100`);
   }
   return err;
 }
@@ -128,4 +132,18 @@ export function newItemNames(purchases, known) {
   const m = new Map();
   for (const p of purchases) if (!known.has(p.key)) m.set(p.key, { key: p.key, name: p.name, g: p.g ?? null });
   return [...m.values()];
+}
+
+/** Povezave z izdelki iz razvrstitve: { [itemKey]: { p, k } } (samo izdelki s p ali k). */
+export function productLinks(data) {
+  const out = {};
+  for (const [key, i] of Object.entries(data?.items ?? {})) {
+    if (i && ('p' in i || i.k != null)) out[key] = { p: i.p ?? null, ...(i.k != null ? { k: i.k } : {}) };
+  }
+  return out;
+}
+
+/** Izdelki iz knjižnice, kot gredo opravilu: brez cen, samo za prepoznavanje. */
+export function catalogForCloud(products) {
+  return (products ?? []).map(p => ({ id: p.id, name: p.name, size: p.size || '', terms: p.terms ?? [], variant: p.variant ?? [], rtc: !!p.rtc }));
 }
